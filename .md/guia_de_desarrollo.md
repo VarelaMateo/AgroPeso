@@ -52,61 +52,23 @@ Abrir `http://localhost:5500/html/login.html` (o usar Live Server de VS Code). E
 
 ## Base de Datos
 
-### Actualizar una base de datos existente
-Si la tabla `tickets` ya existía antes de implementar los estados, debes actualizarla manualmente, ya que `create_all` no altera tablas existentes:
+### Migraciones (Alembic)
 
-```sql
-sudo mysql AgroPeso -e "
-ALTER TABLE tickets
-  MODIFY peso_bruto INT NULL,
-  MODIFY peso_neto INT NULL,
-  ADD COLUMN estado VARCHAR(10) NOT NULL DEFAULT 'abierto';
-UPDATE tickets SET estado = 'cerrado' WHERE peso_bruto IS NOT NULL;"
-```
-Desde AGROPESO-022 el nombre del proveedor es único. En una base existente hay que agregar la restricción a mano (antes, verificar que no haya nombres repetidos):
+Desde AGROPESO-034 la estructura de la base se maneja con **Alembic**: no se ejecutan más `ALTER TABLE` a mano.
 
-```sql
-sudo mysql AgroPeso -e "ALTER TABLE suppliers ADD CONSTRAINT uq_suppliers_name UNIQUE (name);"
-```
+* **La API migra sola al arrancar** (`config/migraciones.py`, llamado desde `main.py`): local y Railway quedan en la última versión en cada deploy. Si una migración falla, la API no arranca (mejor que responder `500`).
+* `python create_table.py` hace lo mismo sin levantar la API (sirve para crear una base vacía).
+* Las bases que ya existían antes de Alembic (local y Railway) se reconocen solas: si tienen tablas y no la tabla `alembic_version`, se marcan como `0001` (el esquema hasta dev-fix-DeleteUser) sin tocar nada. Por eso tienen que tener aplicados todos los `ALTER TABLE` anteriores (están en el historial de tickets).
 
-Desde AGROPESO-029 cada ticket tiene el campo `facturado`. Hay que agregar la columna **en la base local y en la de Railway antes de publicar** (si la API nueva arranca sin la columna, todas las consultas de tickets fallan con `500`):
+Para cambiar la estructura (desde `backend/`):
 
-```sql
-ALTER TABLE tickets ADD COLUMN facturado BOOLEAN NOT NULL DEFAULT FALSE;
-```
+1. Cambiar el modelo en `models/`.
+2. Generar la migración: `alembic revision --autogenerate -m "que cambia"` (queda en `migrations/versions/`).
+3. **Leerla y corregirla** antes de commitear: autogenerate no detecta todo (renombres, datos a completar).
+4. Aplicarla: `alembic upgrade head` (o reiniciar la API).
 
-Los tickets que ya existían quedan como *no facturados*.
+Otros comandos útiles: `alembic current` (versión de la base), `alembic history`, `alembic check` (avisa si los modelos y la base no coinciden).
 
-Desde AGROPESO-031 las facturas tienen su propia tabla y cada ticket guarda a qué factura pertenece. Ejecutar **en la base local y en la de Railway antes de publicar** (después de la columna `facturado`):
-
-```sql
-CREATE TABLE facturas (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  numero_factura VARCHAR(50) NOT NULL UNIQUE,
-  supplier_id INT NOT NULL,
-  fecha_factura DATE NOT NULL,
-  fecha_desde DATE NOT NULL,
-  fecha_hasta DATE NOT NULL,
-  total DECIMAL(12,2) NOT NULL,
-  pagado BOOLEAN NOT NULL DEFAULT FALSE,
-  metodo_pago VARCHAR(50) NULL,
-  CONSTRAINT fk_facturas_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers(id)
-);
-
-ALTER TABLE tickets
-  ADD COLUMN factura_id INT NULL,
-  ADD CONSTRAINT fk_tickets_factura FOREIGN KEY (factura_id) REFERENCES facturas(id);
-```
-
-Desde dev-fix-DeleteUser los usuarios se desactivan con una baja lógica (no se borran). Ejecutar **en la base local y en la de Railway antes de publicar** (sin la columna, el login falla con `500`):
-
-```sql
-ALTER TABLE users ADD COLUMN activo BOOLEAN NOT NULL DEFAULT TRUE;
-```
-
-Los usuarios que ya existían quedan activos.
-
-*A futuro, se implementarán migraciones con Alembic para evitar el uso de `ALTER TABLE` manual.*
 
 ---
 

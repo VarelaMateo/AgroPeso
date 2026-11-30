@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import models
 from routers import ticket_router, supplier_router, product_router, user_router, auth_router, backup_router, factura_router
+from config.migraciones import migrar
 from utils.backup_automatico import respaldo_diario
 
 load_dotenv()
@@ -15,6 +16,8 @@ load_dotenv()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Antes de atender pedidos la base queda en la última migración (reemplaza los ALTER TABLE a mano)
+    await asyncio.to_thread(migrar)
     # Respaldo silencioso: al arrancar y después cada hora, si falta el backup del día, se genera
     tarea = asyncio.create_task(respaldo_diario())
     yield
