@@ -346,3 +346,13 @@ def test_ticket_nuevo_se_crea_sin_facturar(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
     assert crear_ticket_api(proveedor, peso_bruto=48260)["facturado"] is False
+
+
+def test_numero_de_ticket_repetido_responde_409(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    datos = {**TICKET, "supplier_id": proveedor.id, "numero_ticket": 987654321}
+    assert client.post("/tickets/", json=datos).status_code == 201
+    r = client.post("/tickets/", json=datos)
+    assert r.status_code == 409
+    assert "987654321" in r.json()["detail"]

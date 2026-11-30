@@ -1,7 +1,9 @@
 from typing import Optional
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from models.ticket_model import EstadoTicket, Ticket, TicketDB
+from utils.exceptions import TicketDuplicadoError
 
 class TicketRepository:
     def __init__(self, session: Session):
@@ -10,7 +12,12 @@ class TicketRepository:
     def create_ticket(self, ticket:Ticket) -> Ticket:
         ticket_db = self._to_db(ticket) #Convertis el ticket al objeto de la base de datos
         self.session.add(ticket_db)
-        self.session.commit()
+        try:
+            self.session.commit()
+        except IntegrityError:
+            # Proveedor y producto ya los validó el servicio: lo único que puede chocar es numero_ticket
+            self.session.rollback()
+            raise TicketDuplicadoError(f"Ya existe un ticket con el número {ticket.numero_ticket}")
         self.session.refresh(ticket_db)
         return self._to_entity(ticket_db) #Devolves el ticket de forma entidad Pura
 

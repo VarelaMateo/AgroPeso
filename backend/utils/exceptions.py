@@ -22,3 +22,6 @@ class ReferenciaNoEncontradaError(Exception):
 
 class FacturaDuplicadaError(Exception):
     pass
+
+class TicketDuplicadoError(Exception):
+    pass
