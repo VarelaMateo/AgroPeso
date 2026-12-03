@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -12,6 +13,8 @@ from config.migraciones import migrar
 from utils.backup_automatico import respaldo_diario
 
 load_dotenv()
+# Sin esto los avisos INFO de la app (backups, migraciones) no salen en el log de Railway
+logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 
 
 @asynccontextmanager
