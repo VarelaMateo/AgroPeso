@@ -155,7 +155,7 @@ Desde AGROPESO-027 hay dos respaldos, los dos con el mismo formato (`agropeso_ba
 * El panel **nunca descarga solo**: si lo hiciera, bajaría un backup en cada PC donde se abra el panel de admin.
 * Se guardan los últimos **30 días** (variable `BACKUP_DIAS`): al crear el backup del día se borran los más viejos. Solo se tocan archivos `agropeso_backup_AAAA-MM-DD.sql`.
 * En Railway el disco del contenedor **se borra en cada deploy o reinicio**. Para que los backups sobrevivan (AGROPESO-034), hay que darles un **Volume** (una sola vez):
-  1. En el servicio de la API: **Settings → Volumes → New Volume**, con *Mount path* `/data/backups`.
+  1. En el proyecto de Railway, **click derecho sobre el servicio de la API → Attach Volume** (o `Ctrl + K` y buscar *volume*), con *Mount path* `/data/backups`.
   2. En **Variables** agregar `BACKUP_DIR=/data/backups`.
   3. Volver a desplegar. En el log aparece `Backup diario guardado en /data/backups/...`.
 
