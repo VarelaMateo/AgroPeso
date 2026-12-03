@@ -68,6 +68,16 @@ def test_guardar_backup_del_dia_solo_una_vez(tmp_path):
     assert [a.name for a in tmp_path.iterdir()] == ["agropeso_backup_2026-11-20.sql"]
 
 
+def test_borrar_viejos_deja_los_recientes_y_los_ajenos(tmp_path):
+    for nombre in ["agropeso_backup_2026-10-20.sql", "agropeso_backup_2026-10-21.sql",
+                   "agropeso_backup_2026-11-20.sql", "agropeso_backup_raro.sql", "otro.sql"]:
+        (tmp_path / nombre).write_text("x")
+    borrados = BackupService.borrar_viejos(tmp_path, dias=30, hoy=date(2026, 11, 20))
+    assert [a.name for a in borrados] == ["agropeso_backup_2026-10-20.sql"]
+    assert sorted(a.name for a in tmp_path.iterdir()) == [
+        "agropeso_backup_2026-10-21.sql", "agropeso_backup_2026-11-20.sql", "agropeso_backup_raro.sql", "otro.sql"]
+
+
 # --- Endpoint ---
 
 def test_backup_sin_token_responde_401():

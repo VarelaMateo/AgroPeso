@@ -346,3 +346,30 @@ def test_ticket_nuevo_se_crea_sin_facturar(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
     assert crear_ticket_api(proveedor, peso_bruto=48260)["facturado"] is False
+
+
+def test_numero_de_ticket_repetido_responde_409(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    datos = {**TICKET, "supplier_id": proveedor.id, "numero_ticket": 987654321}
+    assert client.post("/tickets/", json=datos).status_code == 201
+    r = client.post("/tickets/", json=datos)
+    assert r.status_code == 409
+    assert "987654321" in r.json()["detail"]
+
+
+def test_dar_de_baja_corta_la_sesion_abierta(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    assert client.post("/users/", json={**CLIENTE, "supplier_id": proveedor.id}).status_code == 201
+    token = client.post("/auth/login", data={"username": CLIENTE["username"],
+                                             "password": CLIENTE["password"]}).json()["access_token"]
+    del app.dependency_overrides[get_current_user]  # desde acá vale el token real
+    cabecera = {"Authorization": f"Bearer {token}"}
+    assert client.get("/tickets/", headers=cabecera).status_code == 200
+
+    repo = UserRepository(session)
+    cliente = repo.get_user_by_username(CLIENTE["username"])
+    cliente.activo = False
+    repo.update_user(cliente)
+    assert client.get("/tickets/", headers=cabecera).status_code == 401  # el token no venció, pero ya no entra

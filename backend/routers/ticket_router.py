@@ -10,7 +10,7 @@ from repository.supplier_repository import SupplierRepository
 from repository.ticket_repository import TicketRepository
 from schemas.ticket_schema import TicketClose, TicketCreate, TicketResponse, TicketUpdate
 from services.ticket_service import TicketService
-from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketNoEncontradoError
+from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketDuplicadoError, TicketNoEncontradoError
 
 from middleware.security import exigir_admin, get_current_user
 from models.user_model import UsuarioActual
@@ -31,6 +31,8 @@ def create_ticket(datos: TicketCreate, db: Session = Depends(get_db), user: Usua
         return service.registrar_pesada(ticket)
     except ReglaNegocioError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except TicketDuplicadoError as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 @router.get("/", response_model=list[TicketResponse])
 def listar_ticket(estado: Optional[EstadoTicket] = None, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -8,13 +9,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 import models
 from routers import ticket_router, supplier_router, product_router, user_router, auth_router, backup_router, factura_router
+from config.migraciones import migrar
 from utils.backup_automatico import respaldo_diario
 
 load_dotenv()
+# Sin esto los avisos INFO de la app (backups, migraciones) no salen en el log de Railway
+logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Antes de atender pedidos la base queda en la última migración (reemplaza los ALTER TABLE a mano)
+    await asyncio.to_thread(migrar)
     # Respaldo silencioso: al arrancar y después cada hora, si falta el backup del día, se genera
     tarea = asyncio.create_task(respaldo_diario())
     yield

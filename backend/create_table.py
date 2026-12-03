@@ -1,5 +1,4 @@
-from config.database import Base, engine
-import models  # noqa: F401  (importa los modelos para que Base los conozca)
+from config.migraciones import migrar
 
-Base.metadata.create_all(engine)
-print("Tablas creadas")
+migrar()  # crea las tablas (o aplica las migraciones que falten) con Alembic
+print("Base al día")

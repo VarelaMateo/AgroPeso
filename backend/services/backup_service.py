@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
@@ -66,3 +66,18 @@ class BackupService:
         temporal.write_text(self.generar_sql(), encoding="utf-8")
         temporal.replace(archivo)  # se renombra al final: nunca queda un .sql a medio escribir
         return archivo
+
+    @staticmethod
+    def borrar_viejos(carpeta: Path, dias: int, hoy: Optional[date] = None) -> list[Path]:
+        """Borra los backups con más de `dias` días. Devuelve los archivos borrados."""
+        limite = (hoy or date.today()) - timedelta(days=dias)
+        borrados = []
+        for archivo in carpeta.glob("agropeso_backup_*.sql"):
+            try:
+                dia = date.fromisoformat(archivo.stem.removeprefix("agropeso_backup_"))
+            except ValueError:
+                continue  # no lo generó la API: no se toca
+            if dia < limite:
+                archivo.unlink()
+                borrados.append(archivo)
+        return borrados

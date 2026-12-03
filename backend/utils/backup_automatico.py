@@ -11,15 +11,18 @@ logger = logging.getLogger("agropeso.backup")
 
 CARPETA_BACKUPS = Path(os.getenv("BACKUP_DIR", Path(__file__).resolve().parent.parent / "backups"))
 INTERVALO_SEGUNDOS = 3600  # se revisa cada 1 hora
+DIAS_A_GUARDAR = int(os.getenv("BACKUP_DIAS", "30"))
 
 
 def respaldar_si_falta() -> None:
-    """Genera backups/agropeso_backup_<hoy>.sql si todavía no existe."""
+    """Genera backups/agropeso_backup_<hoy>.sql si todavía no existe y borra los de más de BACKUP_DIAS."""
     db = SessionLocal()
     try:
         creado = BackupService(BackupRepository(db)).guardar_backup_del_dia(CARPETA_BACKUPS)
         if creado:
             logger.info("Backup diario guardado en %s", creado)
+            for viejo in BackupService.borrar_viejos(CARPETA_BACKUPS, DIAS_A_GUARDAR):
+                logger.info("Backup viejo borrado: %s", viejo)
     finally:
         db.close()
 
