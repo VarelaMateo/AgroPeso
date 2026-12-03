@@ -1175,9 +1175,37 @@ Al tocar **Cargar cliente**, arriba del formulario aparecen dos botones:
 
 ### Pendientes conocidos
 
-- Un cliente que ya tenía la sesión abierta sigue entrando hasta que vence su token (60 minutos por defecto), porque el token no se consulta contra la base en cada pedido.
+- ~~Un cliente que ya tenía la sesión abierta sigue entrando hasta que vence su token.~~ Resuelto en AGROPESO-034.
 - No hay una lista de usuarios desactivados en el panel.
 
 ### Verificación
 
 - Tests nuevos en `tests/test_users.py` (desactiva, proveedor que no coincide, admin o inexistente, Modificar reactiva) y `tests/test_endpoints.py` (`204`/`400`/`404`, queda en la base con `activo = false`, el login responde `401` y vuelve a entrar después de Modificar, `403` para un cliente).
+
+
+---
+
+## AGROPESO-034: Fase 1, base sólida
+
+Prepara la base para las fases siguientes (una sola app para todas las básculas), que van a cambiar la estructura de la base.
+
+- **Migraciones con Alembic:** la API aplica las migraciones al arrancar (`config/migraciones.py`). La migración `0001` es el esquema actual. Las bases que ya existían (local y Railway) se reconocen solas y se marcan como `0001` sin tocarlas. No hay más `ALTER TABLE` a mano: cómo crear una migración está en la guía de desarrollo.
+- **Número de ticket repetido:** `POST /tickets/` responde `409` (*Ya existe un ticket con el número N*) en vez de `500`.
+- **Backups:** se borran solos los de más de `BACKUP_DIAS` días (30 por defecto). Para que no se pierdan en cada deploy de Railway hay que montar un Volume y apuntar `BACKUP_DIR` a él (pasos en la guía).
+- **Baja inmediata:** cada pedido consulta al usuario en la base. Un cliente dado de baja recibe `401` en el siguiente pedido aunque su token no haya vencido. El rol y el proveedor también salen de la base, así que un cambio de proveedor se aplica sin volver a entrar.
+
+### Antes de publicar en Railway
+
+- Verificar que la base de Railway tenga todos los `ALTER TABLE` anteriores (hasta la columna `activo` de dev-fix-DeleteUser): se marca como `0001` sin revisarla.
+- Crear el Volume y la variable `BACKUP_DIR` (pasos en la guía, sección *Copias de seguridad*).
+
+### Pendientes conocidos
+
+- La base local tiene columnas viejas en `suppliers` (`email`, `contacto`, `razon_social`) que no están en los modelos. `alembic check` las marca. No se borraron porque pueden tener datos.
+- Cada pedido hace una consulta más (buscar al usuario). Con el volumen actual no se nota.
+
+### Verificación
+
+- `tests/test_endpoints.py`: número de ticket repetido responde `409`. Un token válido deja de servir (`401`) apenas se desactiva al cliente.
+- `tests/test_backup.py`: borra solo los backups vencidos y no toca archivos con otro nombre.
+- En la base local: `python create_table.py` la marcó como `0001` y `alembic current` muestra `0001 (head)`.
