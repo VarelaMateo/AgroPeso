@@ -1280,3 +1280,28 @@ Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enf
 - `tests/test_suppliers.py` y `tests/test_products.py`: renombrar, nombre de otro (409), borrar sin uso, no borrar con tickets.
 - `tests/test_users.py`: la lista trae clientes y no admins. `tests/test_endpoints.py`: un cliente recibe 403 en los endpoints nuevos.
 
+## MejorasVentas-002: paginación y filtros en la API
+
+`GET /tickets/` devolvía todos los tickets y cada página filtraba en el navegador; con un año de pesadas se iba a poner lento. Ahora filtra y pagina el backend.
+
+- **API:** `GET /tickets/` acepta `estado`, `supplier_id`, `product_id`, `facturado`, `desde`, `hasta`, `buscar` (patente, chofer o proveedor), `limit` (1–500) y `offset`. `GET /tickets/resumen` devuelve `cantidad`, `cerrados`, `abiertos` y `neto_cerrado` con los mismos filtros, con un `COUNT`/`SUM` en la base. Un cliente siempre queda limitado a su proveedor.
+- **Panel admin:** sin filtros pide solo los abiertos de hoy; con filtros pide de a 50 con *Anterior / Siguiente*. Las estadísticas piden solo el mes actual.
+- **Mis pesadas (cliente):** los totales salen de `/resumen`, *Tickets del mes* pide solo el mes y *Todos los tickets* se pagina de a 50.
+- **Mis facturas (cliente):** paginada de a 50; el contador sale de `/resumen`.
+- **Facturación (admin):** la vista general pide solo las pesadas sin facturar; al elegir un proveedor se piden las suyas en el rango de fechas.
+
+### Decisiones
+
+- **Exportar descarga todo lo filtrado**, no solo la página visible (pide la lista sin `limit`).
+- **La respuesta de `GET /tickets/` sigue siendo una lista**; los totales van en `/resumen` para no cambiar el contrato.
+- **Facturación:** la columna *Pesadas* pasa a *Sin facturar* (ya no se cuentan las pesadas facturadas de toda la historia).
+- El buscador espera 300 ms a que se deje de escribir, y si llega una respuesta vieja se descarta.
+- El buscador del cliente sigue aceptando una fecha completa (`20/11/2026` o `2026-11-20`); ya no busca por fecha parcial como `11/2026` (para eso están *Desde* y *Hasta*).
+- Sin migraciones: no cambia ninguna tabla ni índice.
+
+### Verificación
+
+- `tests/test_repository.py`: filtros combinados, orden y páginas, búsqueda por patente y por nombre de proveedor, y el resumen.
+- `tests/test_endpoints.py`: un cliente que pide otro `supplier_id` solo recibe lo suyo en la lista y en el resumen; `limit`/`offset` fuera de rango dan 422.
+- Probado en el navegador con páginas de 5: paginación, búsqueda, exportación y las cuatro pantallas.
+
