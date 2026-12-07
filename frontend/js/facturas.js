@@ -34,7 +34,8 @@ const modalConfirmar = $("modal-confirmar");
 
 // Estado
 
-let tickets = [];
+let tickets = [];            // sin proveedor elegido: las no facturadas de todos; con uno: las suyas en el rango
+let ultimoPedido = 0;        // si se cambia de proveedor rápido, se descartan las respuestas viejas
 let proveedores = [];        // [{ id, name }] ordenados por nombre
 let productosPorId = {};
 let facturas = [];           // ya vienen ordenadas de la más nueva a la más vieja
@@ -136,11 +137,12 @@ function pesadasAFacturar() {
 
 // Vista general: estado por proveedor
 
+// propios: solo las pesadas sin facturar del proveedor (abiertas y cerradas)
 function cartelDeProveedor(propios) {
-    if (propios.length === 0) return crearCartel("Sin pesadas", "cartel-neutro");
-    if (!propios.some((t) => t.estado === "cerrado")) return crearCartel("Sin pesadas cerradas", "cartel-neutro");
     const pendientes = propios.filter(pendienteDeFacturar).length;
-    return pendientes === 0 ? crearCartel("Todo facturado", "cartel-azul") : crearCartel(`${pendientes} sin facturar`, "cartel-rojo");
+    if (pendientes > 0) return crearCartel(`${pendientes} sin facturar`, "cartel-rojo");
+    if (propios.length > 0) return crearCartel("Solo abiertas", "cartel-neutro");
+    return crearCartel("Nada para facturar", "cartel-azul");
 }
 
 function renderizarResumen() {
@@ -264,14 +266,16 @@ function renderizar() {
 function elegirProveedor(proveedor) {
     proveedorElegido = proveedor;
     buscarProveedor.value = proveedor.name;
-    renderizar();
+    recargarTickets();
 }
 
 // Si lo escrito coincide con un proveedor (sin importar mayúsculas), se elige; si no, filtra el resumen
 function alEscribirProveedor() {
+    const antes = proveedorElegido?.id;
     const texto = buscarProveedor.value.trim().toLowerCase();
     proveedorElegido = proveedores.find((p) => p.name.toLowerCase() === texto) ?? null;
-    renderizar();
+    if (proveedorElegido?.id !== antes) recargarTickets();
+    else renderizar();
 }
 
 // Carga de datos (la API es la fuente de verdad)
@@ -282,11 +286,37 @@ async function pedirJSON(url) {
     return respuesta.json();
 }
 
+// Trae solo lo que muestra la vista actual (no todas las pesadas de la historia).
+// Devuelve false si mientras tanto se pidió otra cosa (esa respuesta es la que vale).
+async function cargarTickets() {
+    const pedido = ++ultimoPedido;
+    let consulta = "?facturado=false";
+    if (proveedorElegido !== null) {
+        consulta = `?supplier_id=${proveedorElegido.id}`;
+        if (!rangoInvalido() && fechaDesde.value !== "") consulta += `&desde=${fechaDesde.value}`;
+        if (!rangoInvalido() && fechaHasta.value !== "") consulta += `&hasta=${fechaHasta.value}`;
+    }
+    const lista = await pedirJSON(API_TICKETS + consulta);
+    if (pedido !== ultimoPedido) return false;
+    tickets = lista;
+    return true;
+}
+
+async function recargarTickets() {
+    try {
+        if (await cargarTickets()) renderizar();
+    } catch (error) {
+        console.error("Error al cargar las pesadas:", error);
+        mostrarFilaUnica(proveedorElegido === null ? tablaResumen : tablaDetalle, "No se pudieron cargar las pesadas",
+            proveedorElegido === null ? 3 : 7);
+    }
+}
+
 async function cargarTodo() {
     try {
         let listaProveedores, listaProductos;
-        [tickets, listaProveedores, listaProductos, facturas] = await Promise.all([
-            pedirJSON(API_TICKETS), pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS), pedirJSON(API_FACTURAS),
+        [listaProveedores, listaProductos, facturas] = await Promise.all([
+            pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS), pedirJSON(API_FACTURAS),
         ]);
         proveedores = listaProveedores.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name));
         productosPorId = Object.fromEntries(listaProductos.map((p) => [p.id, p.name]));
@@ -296,7 +326,7 @@ async function cargarTodo() {
             return opcion;
         }));
         if (proveedorElegido !== null) proveedorElegido = proveedores.find((p) => p.id === proveedorElegido.id) ?? null;
-        renderizar();
+        if (await cargarTickets()) renderizar();
     } catch (error) {
         console.error("Error al cargar los datos:", error);
         mostrarFilaUnica(tablaResumen, "No se pudieron cargar los datos", 3);
@@ -419,8 +449,8 @@ opcionesDeMetodo(facturaMetodo);
 opcionesDeMetodo(pagoMetodo);
 facturaEstado.addEventListener("change", actualizarMetodoFactura);
 buscarProveedor.addEventListener("input", alEscribirProveedor);
-fechaDesde.addEventListener("change", renderizar);
-fechaHasta.addEventListener("change", renderizar);
+fechaDesde.addEventListener("change", recargarTickets);
+fechaHasta.addEventListener("change", recargarTickets);
 btnGenerar.addEventListener("click", abrirGenerar);
 $("factura-cancelar").addEventListener("click", () => cerrarModal(modalFactura));
 $("pago-cancelar").addEventListener("click", () => cerrarModal(modalPago));
@@ -437,7 +467,7 @@ $("btn-limpiar").addEventListener("click", () => {
     fechaHasta.value = "";
     proveedorElegido = null;
     mensaje.style.display = "none";
-    renderizar();
+    recargarTickets();
 });
 $("btn-logout").addEventListener("click", cerrarSesion);
 

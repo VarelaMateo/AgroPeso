@@ -100,3 +100,10 @@ class TicketUpdate(BaseModel):
     product_id: Optional[int] = Field(default=None, gt=0)
     fecha: Optional[date] = None  # None: se conserva la fecha que tenía el ticket
     hora: Optional[time] = None  # None: se conserva la hora que tenía el ticket
+
+
+class TicketResumen(BaseModel):
+    cantidad: int
+    cerrados: int
+    abiertos: int
+    neto_cerrado: int

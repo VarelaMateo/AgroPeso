@@ -98,12 +98,25 @@ class TicketService:
             raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
         return ticket
     
-    def obtener_todos_los_tickets (self, user, estado: Optional[EstadoTicket] = None) -> list[Ticket]:
+    # Un cliente solo ve lo de su proveedor, aunque pida otro supplier_id; sin proveedor no ve nada (None)
+    def _filtros_de_usuario(self, user, filtros: dict) -> Optional[dict]:
         if user.rol == Rol.CLIENTE:
             if user.supplier_id is None:
-                return[] #Un cliente sin proveedor no debe nada
-            return self.repository.get_all_tickets(estado = estado, supplier_id = user.supplier_id)
-        return self.repository.get_all_tickets(estado = estado)
+                return None
+            return {**filtros, "supplier_id": user.supplier_id}
+        return filtros
+
+    def obtener_todos_los_tickets (self, user, estado: Optional[EstadoTicket] = None, **filtros) -> list[Ticket]:
+        filtros = self._filtros_de_usuario(user, {"estado": estado, **filtros})
+        if filtros is None:
+            return [] #Un cliente sin proveedor no debe nada
+        return self.repository.get_all_tickets(**filtros)
+
+    def resumen_de_tickets(self, user, **filtros) -> dict:
+        filtros = self._filtros_de_usuario(user, filtros)
+        if filtros is None:
+            return {"cantidad": 0, "cerrados": 0, "abiertos": 0, "neto_cerrado": 0}
+        return self.repository.resumen(**filtros)
 
     def validar_proveedor(self, supplier_id: int) -> None:
         if self.supplier_repository.get_supplier_by_id(supplier_id) is None:

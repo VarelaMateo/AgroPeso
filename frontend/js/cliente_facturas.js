@@ -18,8 +18,9 @@ const filtroHasta = document.getElementById("filtro-hasta");
 const contador = document.getElementById("contador");
 const tablaPesadas = document.getElementById("tabla-pesadas");
 
-let tickets = [];        // el backend ya devuelve solo los del proveedor del cliente
 let productosPorId = {};
+let pagina = 0;
+let ultimoPedido = 0;    // si cambian los filtros rápido, se descartan las respuestas viejas
 
 function crearCelda(texto) {
     const td = document.createElement("td");
@@ -43,32 +44,47 @@ function mostrarFilaUnica(texto) {
     tablaPesadas.replaceChildren(fila);
 }
 
-function coincide(t) {
-    if (filtroEstado.value === "si" && !t.facturado) return false;
-    if (filtroEstado.value === "no" && t.facturado) return false;
-    if (filtroDesde.value !== "" && t.fecha < filtroDesde.value) return false;
-    if (filtroHasta.value !== "" && t.fecha > filtroHasta.value) return false;
-    return true;
+// El backend filtra, pagina y ya devuelve solo lo del proveedor del cliente
+function consultaDeLaTabla() {
+    return consultaDeFiltros({
+        facturado: { si: "true", no: "false" }[filtroEstado.value],
+        desde: filtroDesde.value,
+        hasta: filtroHasta.value,
+    });
 }
 
-function renderizar() {
-    if (filtroDesde.value !== "" && filtroHasta.value !== "" && filtroDesde.value > filtroHasta.value) {
+async function renderizar() {
+    const pedido = ++ultimoPedido;
+    mostrarPaginador(0, 0);
+    if (rangoInvalido(filtroDesde.value, filtroHasta.value)) {
         contador.textContent = "";
         mostrarFilaUnica("La fecha Desde es posterior a Hasta");
         return;
     }
 
-    const visibles = tickets.filter(coincide);
-    const netoCerrado = visibles
-        .filter((t) => t.estado === "cerrado")
-        .reduce((suma, t) => suma + t.peso_neto, 0);
-    contador.textContent = `${visibles.length} ${visibles.length === 1 ? "pesada" : "pesadas"} · ` +
-        `${netoCerrado.toLocaleString("es-AR")} kg netos (cerradas)`;
-
-    if (visibles.length === 0) {
-        mostrarFilaUnica(tickets.length === 0 ? "Todavía no hay pesadas registradas" : "Ninguna pesada coincide con los filtros");
+    let visibles, resumen;
+    try {
+        const consulta = consultaDeLaTabla();
+        [visibles, resumen] = await Promise.all([
+            pedirJSON(`${API_TICKETS}${consulta}&limit=${POR_PAGINA}&offset=${pagina * POR_PAGINA}`),
+            pedirJSON(`${API_TICKETS}resumen${consulta}`),
+        ]);
+    } catch (error) {
+        console.error("Error al cargar las pesadas:", error);
+        mostrarFilaUnica("No se pudieron cargar las pesadas");
         return;
     }
+    if (pedido !== ultimoPedido) return;
+
+    contador.textContent = `${resumen.cantidad} ${resumen.cantidad === 1 ? "pesada" : "pesadas"} · ` +
+        `${resumen.neto_cerrado.toLocaleString("es-AR")} kg netos (cerradas)`;
+
+    if (visibles.length === 0) {
+        const sinFiltros = filtroEstado.value === "" && filtroDesde.value === "" && filtroHasta.value === "";
+        mostrarFilaUnica(sinFiltros ? "Todavía no hay pesadas registradas" : "Ninguna pesada coincide con los filtros");
+        return;
+    }
+    mostrarPaginador(pagina, resumen.cantidad);
 
     tablaPesadas.replaceChildren(...visibles.map((t) => {
         const fila = document.createElement("tr");
@@ -86,36 +102,36 @@ function renderizar() {
     }));
 }
 
-async function pedirJSON(url) {
-    const respuesta = await fetchConToken(url);
-    if (!respuesta.ok) throw new Error(`Error ${respuesta.status} en ${url}`);
-    return respuesta.json();
-}
-
 async function cargarTodo() {
     try {
-        const [listaTickets, proveedores, productos] = await Promise.all([
-            pedirJSON(API_TICKETS), pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS),
-        ]);
-        tickets = listaTickets;
+        const [proveedores, productos] = await Promise.all([pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS)]);
         productosPorId = Object.fromEntries(productos.map((p) => [p.id, p.name]));
         const mio = proveedores.find((p) => Number(p.id) === Number(sesion.supplier_id));
         document.getElementById("nombre-proveedor").textContent = mio ? mio.name : `Proveedor #${sesion.supplier_id}`;
-        renderizar();
     } catch (error) {
         console.error("Error al cargar las pesadas:", error);
         mostrarFilaUnica("No se pudieron cargar las pesadas");
+        return;
     }
+    await renderizar();
+}
+
+// Al cambiar un filtro se vuelve a la primera página
+function alCambiarFiltros() {
+    pagina = 0;
+    renderizar();
 }
 
 for (const filtro of [filtroEstado, filtroDesde, filtroHasta]) {
-    filtro.addEventListener("change", renderizar);
+    filtro.addEventListener("change", alCambiarFiltros);
 }
+document.getElementById("paginador-anterior").addEventListener("click", () => { pagina--; renderizar(); });
+document.getElementById("paginador-siguiente").addEventListener("click", () => { pagina++; renderizar(); });
 document.getElementById("btn-limpiar").addEventListener("click", () => {
     filtroEstado.value = "";
     filtroDesde.value = "";
     filtroHasta.value = "";
-    renderizar();
+    alCambiarFiltros();
 });
 document.getElementById("btn-logout").addEventListener("click", cerrarSesion);
 
