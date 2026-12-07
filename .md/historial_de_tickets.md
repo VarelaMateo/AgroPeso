@@ -1263,3 +1263,20 @@ Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enf
 - `tests/test_server.py`: hora futura al crear y al editar da error y no guarda; hasta 5 minutos adelantada se acepta; una hora "futura" de un día pasado es válida.
 - `tests/test_hora_local.py`: la fecha y hora por defecto son las de Argentina aunque el servidor esté en UTC.
 - El backup escribe la columna como `'08:30:00'`; la migración solo agrega una columna nullable, así que al subir no toca los tickets existentes.
+
+## MejorasVentas-001: lista de clientes y edición de proveedores y productos
+
+- **Lista de clientes:** `GET /users/` (solo admin) devuelve los clientes con su proveedor y `activo`. El modal *Clientes* los muestra arriba; tocar uno completa usuario y proveedor para modificarlo o darlo de baja.
+- **Proveedores y productos:** `PUT` y `DELETE` en `/suppliers/{id}` y `/products/{id}` (solo admin). Los botones *Proveedores* y *Productos* abren una lista con Agregar, Editar y Borrar.
+
+### Decisiones
+
+- **Borrar solo lo que no se usa:** un proveedor con tickets, facturas o clientes, o un producto con tickets, responde `409` y el panel sugiere renombrarlo. Así ningún ticket ni factura vieja queda apuntando a algo que no existe. No hay baja lógica: lo que se borra es porque se cargó por error y nunca se usó.
+- **Renombrar** sigue la regla de nombre único sin distinguir mayúsculas; cambiar solo las mayúsculas del mismo proveedor está permitido.
+- Sin migraciones: no cambia ninguna tabla.
+
+### Verificación
+
+- `tests/test_suppliers.py` y `tests/test_products.py`: renombrar, nombre de otro (409), borrar sin uso, no borrar con tickets.
+- `tests/test_users.py`: la lista trae clientes y no admins. `tests/test_endpoints.py`: un cliente recibe 403 en los endpoints nuevos.
+
