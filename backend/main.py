@@ -2,10 +2,13 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 import models
 from routers import ticket_router, supplier_router, product_router, user_router, auth_router, backup_router, factura_router
@@ -71,3 +74,13 @@ app.include_router(user_router.router)
 app.include_router(auth_router.router)
 app.include_router(backup_router.router)
 app.include_router(factura_router.router)
+
+
+# Cada báscula sirve sus propias pantallas: frontend y API en el mismo origen (AGROPESO-036)
+@app.get("/", include_in_schema=False)
+def inicio():
+    return RedirectResponse("/html/login.html")
+
+
+# Va al final: las rutas de la API se resuelven antes que los archivos
+app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "frontend"), name="frontend")
