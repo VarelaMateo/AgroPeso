@@ -343,7 +343,7 @@ def test_editar_fecha_del_ticket(session, proveedor):
 def test_crear_ticket_guarda_la_hora_y_editar_sin_hora_la_conserva(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    ticket = crear_ticket_api(proveedor, hora="08:30")
+    ticket = crear_ticket_api(proveedor, fecha="2025-03-10", hora="08:30")
     assert ticket["hora"] == "08:30:00"
     r = client.put(f"/tickets/{ticket['id']}", json={**TICKET, "supplier_id": proveedor.id})
     assert r.json()["hora"] == "08:30:00"

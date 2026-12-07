@@ -74,6 +74,11 @@ function horaActual() {
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+// Mismo control que TicketService.validar_hora: hoy, la hora no puede haber llegado todavía ("HH:MM" se compara como texto)
+function horaFutura(fecha, hora) {
+    return fecha === fechaDeHoy() && Boolean(hora) && hora.slice(0, 5) > horaActual();
+}
+
 // "20/11/2026 14:35"; los tickets anteriores a la hora muestran solo la fecha
 function formatoFechaHora(t) {
     return t.hora ? `${formatoFecha(t.fecha)} ${t.hora.slice(0, 5)}` : formatoFecha(t.fecha);
@@ -768,6 +773,7 @@ function cerrarModalEditar() {
 function validarEdicion(datos, cerrado) {
     if (datos.fecha === "") return "La fecha es obligatoria";
     if (datos.fecha > fechaDeHoy()) return "La fecha no puede ser posterior a hoy";
+    if (horaFutura(datos.fecha, datos.hora ?? ticketEnEdicion.hora)) return "La hora no puede ser posterior a la actual";
     if (datos.chofer === "") return "El chofer es obligatorio";
     if (!Number.isInteger(datos.peso_tara) || datos.peso_tara <= 0) return "La tara debe ser un entero mayor a 0";
     if (datos.peso_bruto === null) return cerrado ? "El peso bruto es obligatorio en un ticket cerrado" : null;
@@ -898,9 +904,14 @@ form.addEventListener("submit", async (event) => {
         mostrarMensaje("La fecha no puede ser posterior a hoy", "error");
         return;
     }
+    const hora = fechaHoraEditada && form.hora.value ? form.hora.value : horaActual(); // idem con la hora de entrada
+    if (horaFutura(fecha, hora)) {
+        mostrarMensaje("La hora no puede ser posterior a la actual", "error");
+        return;
+    }
     const datos = {
         fecha, // se manda la fecha local: así no depende de la zona horaria del servidor
-        hora: fechaHoraEditada && form.hora.value ? form.hora.value : horaActual(), // idem con la hora de entrada
+        hora,
         chofer: form.chofer.value.trim(),
         patente: form.patente.value.trim() || null,
         peso_tara: Number(form.peso_tara.value),

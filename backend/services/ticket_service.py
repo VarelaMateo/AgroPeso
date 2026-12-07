@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from repository.product_repository import ProductRepository
@@ -6,7 +6,7 @@ from repository.supplier_repository import SupplierRepository
 from repository.ticket_repository import TicketRepository
 from models.ticket_model import EstadoTicket, Ticket
 from models.user_model import Rol
-from utils.hora_local import hoy
+from utils.hora_local import ahora, hoy
 from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketNoEncontradoError
 
 
@@ -19,6 +19,7 @@ class TicketService:
 
     def registrar_pesada(self, ticket: Ticket) -> Ticket:
         self.validar_fecha(ticket.fecha)
+        self.validar_hora(ticket.fecha, ticket.hora)
         self.validar_proveedor(ticket.supplier_id)
         self.validar_producto(ticket.product_id)
         if (ticket.peso_bruto is None):
@@ -50,6 +51,8 @@ class TicketService:
         ticket = self.obtener_ticket(ticket_id)
         if fecha is not None:
             self.validar_fecha(fecha)
+        # Se valida con lo que va a quedar guardado: el ticket todavía no se modificó
+        self.validar_hora(fecha or ticket.fecha, hora or ticket.hora)
 
         if self.supplier_repository.get_supplier_by_id(supplier_id) is None:
             raise ReferenciaNoEncontradaError(f"No existe el proveedor con id {supplier_id}")
@@ -115,6 +118,11 @@ class TicketService:
         # Se pueden cargar tickets viejos, pero no con fecha futura
         if fecha > hoy():
             raise ReglaNegocioError(f"La fecha ({fecha.strftime('%d/%m/%Y')}) no puede ser posterior a hoy")
+
+    def validar_hora(self, fecha: date, hora: Optional[time]) -> None:
+        # Margen de 5 minutos: el reloj de la PC del panel puede estar un poco adelantado respecto del servidor
+        if hora is not None and datetime.combine(fecha, hora) > ahora() + timedelta(minutes=5):
+            raise ReglaNegocioError(f"La hora ({hora.strftime('%H:%M')}) no puede ser posterior a la actual")
 
     def validar_pesos (self, peso_tara: int, peso_bruto: int) -> None:
         if peso_tara >= peso_bruto:

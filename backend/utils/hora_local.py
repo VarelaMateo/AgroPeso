@@ -5,9 +5,13 @@ from datetime import date, datetime, time, timedelta, timezone
 ARGENTINA = timezone(timedelta(hours=-3), "ART")
 
 
+def ahora() -> datetime:
+    return datetime.now(ARGENTINA).replace(tzinfo=None)
+
+
 def hoy() -> date:
-    return datetime.now(ARGENTINA).date()
+    return ahora().date()
 
 
 def hora_actual() -> time:
-    return datetime.now(ARGENTINA).time().replace(microsecond=0)
+    return ahora().time().replace(microsecond=0)

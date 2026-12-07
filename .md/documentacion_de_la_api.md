@@ -26,7 +26,7 @@
 | `transporte` | texto | No | Por defecto `"Equipo"`, máximo 50 caracteres |
 | `numero_ticket` | entero | No | Único en la base de datos |
 | `fecha` | fecha | No | Por defecto, la fecha de hoy (del servidor). No puede ser posterior a hoy (`400`) |
-| `hora` | hora | No | Hora de entrada, `HH:MM` o `HH:MM:SS`. Por defecto, la hora de Argentina (el panel manda la local) |
+| `hora` | hora | No | Hora de entrada, `HH:MM` o `HH:MM:SS`. Por defecto, la hora de Argentina (el panel manda la local). Si la fecha es hoy, no puede ser posterior a la hora actual, con 5 minutos de margen (`400`) |
 
 *Nota: `TicketResponse` (lo que sale) incluye los mismos campos, más `id`, `estado`, `peso_neto` (calculado) y `facturado` (`false` al crear; no se puede enviar al crear ni al editar).*
 
@@ -43,7 +43,7 @@ Reemplaza todos los campos editables: hay que mandar el ticket completo, no solo
 | `supplier_id` | entero | Sí | Debe existir (si no, `404`) |
 | `product_id` | entero | No | Si viene, debe existir (si no, `404`) |
 | `fecha` | fecha | No | `YYYY-MM-DD`. Si no se manda, se conserva la que tenía. No puede ser posterior a hoy (`400`) |
-| `hora` | hora | No | `HH:MM`. Si no se manda, se conserva la que tenía |
+| `hora` | hora | No | `HH:MM`. Si no se manda, se conserva la que tenía. No puede quedar posterior a la hora actual (`400`) |
 
 ---
 

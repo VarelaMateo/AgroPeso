@@ -1246,6 +1246,7 @@ Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enf
 - **API:** `POST /tickets/` acepta `hora` (por defecto, la del servidor) y la respuesta la devuelve. `PUT /tickets/{id}` la acepta; sin `hora` se conserva.
 - **Panel:** campo *Hora de entrada* en *Nuevo ticket* (arranca en la hora local) y en el modal de edición. Las tablas y el CSV muestran `dd/mm/aaaa HH:MM`; los tickets sin hora, solo la fecha.
 - El listado se ordena por fecha, hora e id.
+- **Hora futura:** si la fecha es hoy, la hora no puede ser posterior a la actual (`400`; el panel lo avisa antes de mandar). El backend da 5 minutos de margen por si el reloj de la PC está adelantado.
 - La pantalla de **Facturas** también muestra la hora en el detalle de pesadas.
 - **Panel abierto mucho tiempo:** si no se tocan los campos de fecha y hora, al guardar se usa el momento actual (antes quedaba la hora en que se abrió la página, y pasada la medianoche la fecha de ayer).
 
@@ -1259,5 +1260,6 @@ Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enf
 ### Verificación
 
 - `tests/test_endpoints.py`: crear con hora la guarda, editar sin hora la conserva y con hora la cambia.
+- `tests/test_server.py`: hora futura al crear y al editar da error y no guarda; hasta 5 minutos adelantada se acepta; una hora "futura" de un día pasado es válida.
 - `tests/test_hora_local.py`: la fecha y hora por defecto son las de Argentina aunque el servidor esté en UTC.
 - El backup escribe la columna como `'08:30:00'`; la migración solo agrega una columna nullable, así que al subir no toca los tickets existentes.
