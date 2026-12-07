@@ -184,3 +184,14 @@ def test_repositorio_traduce_integrity_error_a_duplicado():
     with pytest.raises(UsuarioDuplicadoError):
         UserRepository(sesion).create_user(User(username="berg", password_hash="h", rol=Rol.CLIENTE, supplier_id=1))
     assert sesion.hizo_rollback
+
+
+# --- MejorasVentas-001: lista de clientes ---
+
+def test_repositorio_lista_solo_clientes(session, proveedor):
+    repo = UserRepository(session)
+    repo.create_user(User(username="zz_cliente_test", password_hash="h", rol=Rol.CLIENTE, supplier_id=proveedor.id))
+    repo.create_user(User(username="zz_admin_test", password_hash="h", rol=Rol.ADMIN))
+    nombres = [u.username for u in repo.get_clients()]
+    assert "zz_cliente_test" in nombres
+    assert "zz_admin_test" not in nombres

@@ -200,13 +200,13 @@
           <b>Cerrar ticket</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
         </button>
         <button id="btn-proveedor" type="button" class="btn-accion w3-button w3-green w3-round-xxlarge">
-          <b>Cargar proveedor</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
+          <b>Proveedores</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
         </button>
         <button id="btn-producto" type="button" class="btn-accion w3-button w3-green w3-round-xxlarge">
-          <b>Cargar producto</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
+          <b>Productos</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
         </button>
         <button id="btn-cliente" type="button" class="btn-accion w3-button w3-green w3-round-xxlarge">
-          <b>Cargar cliente</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
+          <b>Clientes</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
         </button>
         <button id="btn-backup" type="button" class="btn-accion w3-button w3-green w3-round-xxlarge"
                 title="Descarga una copia completa de la base de datos (.sql)">
@@ -288,6 +288,15 @@
         <button type="button" id="cliente-modo-guardar" class="w3-bar-item w3-button w3-half" aria-pressed="true">Modificar/Agregar</button>
         <button type="button" id="cliente-modo-eliminar" class="w3-bar-item w3-button w3-half" aria-pressed="false">Eliminar</button>
       </div>
+      <div class="w3-container w3-padding-small">
+        <p class="w3-small w3-text-grey" style="margin: 4px 0;">Clientes cargados (tocá uno para completar el formulario)</p>
+        <div style="max-height: 180px; overflow: auto;">
+          <table class="w3-table w3-bordered w3-hoverable w3-small">
+            <thead><tr class="w3-text-green"><th>Usuario</th><th>Proveedor</th><th>Estado</th></tr></thead>
+            <tbody id="lista-clientes"></tbody>
+          </table>
+        </div>
+      </div>
       <form id="form-cliente" class="w3-container w3-padding-16" novalidate>
         <p>
           <label for="cliente-proveedor" class="w3-text-grey">Proveedor</label>
@@ -314,6 +323,27 @@
         </div>
         <div class="w3-clear"></div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal de proveedores o productos: lista con alta, edición y borrado -->
+  <div id="modal-lista" class="w3-modal">
+    <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 460px;">
+      <header class="w3-container w3-green">
+        <h3 id="lista-titulo"></h3>
+      </header>
+      <div class="w3-container w3-padding-16">
+        <button type="button" id="lista-agregar" class="w3-button w3-round w3-green w3-margin-bottom">+ Agregar</button>
+        <div style="max-height: 50vh; overflow: auto;">
+          <table class="w3-table w3-bordered w3-hoverable w3-small">
+            <tbody id="lista-items"></tbody>
+          </table>
+        </div>
+        <p class="w3-right">
+          <button type="button" id="lista-cerrar" class="w3-button w3-round w3-light-grey">Cerrar</button>
+        </p>
+        <div class="w3-clear"></div>
+      </div>
     </div>
   </div>
 

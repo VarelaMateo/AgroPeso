@@ -4,7 +4,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from models.factura_model import FacturaDB
 from models.suppliers import Supplier, SupplierEntity
+from models.ticket_model import TicketDB
+from models.user_model import UserDB
 from utils.exceptions import ProveedorDuplicadoError
 
 class SupplierRepository:
@@ -42,6 +45,28 @@ class SupplierRepository:
         self.session.refresh(supplier_db)
 
         return self._to_entity(supplier_db)
+
+    def update_supplier(self, supplier: SupplierEntity) -> SupplierEntity:
+        supplier_db = self.session.get(Supplier, supplier.id)
+        supplier_db.name = supplier.name
+        try:
+            self.session.commit()
+        except IntegrityError:
+            self.session.rollback()
+            raise ProveedorDuplicadoError(f"Ya existe un proveedor con el nombre '{supplier.name}'")
+        self.session.refresh(supplier_db)
+        return self._to_entity(supplier_db)
+
+    def supplier_en_uso(self, supplier_id: int) -> bool:
+        """True si algún ticket, factura o cliente apunta al proveedor."""
+        return any(
+            self.session.scalars(select(tabla.id).where(tabla.supplier_id == supplier_id).limit(1)).first() is not None
+            for tabla in (TicketDB, FacturaDB, UserDB)
+        )
+
+    def delete_supplier(self, supplier_id: int) -> None:
+        self.session.delete(self.session.get(Supplier, supplier_id))
+        self.session.commit()
 
     def _to_db(self, supplier: SupplierEntity) -> Supplier:
         return Supplier(name = supplier.name)

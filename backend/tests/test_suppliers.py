@@ -115,3 +115,38 @@ def test_repositorio_traduce_integrity_error_a_duplicado():
     with pytest.raises(ProveedorDuplicadoError):
         SupplierRepository(sesion).create_supplier(SupplierEntity(name="Berg"))
     assert sesion.hizo_rollback
+
+
+# --- MejorasVentas-001: editar y borrar proveedores (base real, se deshace con rollback) ---
+
+from models.ticket_model import TicketDB
+from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError
+
+
+def test_servicio_renombra_proveedor(session, proveedor):
+    service = SupplierService(SupplierRepository(session))
+    assert service.modificar_proveedor(proveedor.id, "Nombre corregido").name == "Nombre corregido"
+    # Cambiar solo mayúsculas del mismo proveedor no es duplicado
+    assert service.modificar_proveedor(proveedor.id, "NOMBRE CORREGIDO").name == "NOMBRE CORREGIDO"
+
+
+def test_servicio_no_renombra_a_nombre_de_otro(session, proveedor):
+    service = SupplierService(SupplierRepository(session))
+    service.crear_proveedor(SupplierEntity(name="Otro proveedor"))
+    with pytest.raises(ProveedorDuplicadoError):
+        service.modificar_proveedor(proveedor.id, "otro proveedor")
+
+
+def test_servicio_borra_proveedor_sin_uso(session, proveedor):
+    service = SupplierService(SupplierRepository(session))
+    service.eliminar_proveedor(proveedor.id)
+    assert SupplierRepository(session).get_supplier_by_id(proveedor.id) is None
+    with pytest.raises(ReferenciaNoEncontradaError):
+        service.eliminar_proveedor(proveedor.id)
+
+
+def test_servicio_no_borra_proveedor_con_tickets(session, proveedor):
+    session.add(TicketDB(chofer="Chofer", peso_tara=1000, supplier_id=proveedor.id))
+    session.commit()
+    with pytest.raises(ReglaNegocioError):
+        SupplierService(SupplierRepository(session)).eliminar_proveedor(proveedor.id)
