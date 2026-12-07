@@ -881,20 +881,26 @@ function prepararCampoFecha() {
     form.fecha.value = fechaDeHoy();
     form.fecha.max = fechaDeHoy();
     form.hora.value = horaActual();
+    fechaHoraEditada = false;
 }
+
+// Si el panel queda abierto, fecha y hora envejecen: sin tocarlas, al guardar se usa el momento actual
+let fechaHoraEditada = false;
+form.fecha.addEventListener("input", () => { fechaHoraEditada = true; });
+form.hora.addEventListener("input", () => { fechaHoraEditada = true; });
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const brutoTexto = form.peso_bruto.value.trim();
-    const fecha = form.fecha.value || fechaDeHoy(); // vacío: la de hoy
+    const fecha = fechaHoraEditada && form.fecha.value ? form.fecha.value : fechaDeHoy();
     if (fecha > fechaDeHoy()) {
         mostrarMensaje("La fecha no puede ser posterior a hoy", "error");
         return;
     }
     const datos = {
         fecha, // se manda la fecha local: así no depende de la zona horaria del servidor
-        hora: form.hora.value || horaActual(), // idem con la hora de entrada
+        hora: fechaHoraEditada && form.hora.value ? form.hora.value : horaActual(), // idem con la hora de entrada
         chofer: form.chofer.value.trim(),
         patente: form.patente.value.trim() || null,
         peso_tara: Number(form.peso_tara.value),

@@ -1246,6 +1246,8 @@ Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enf
 - **API:** `POST /tickets/` acepta `hora` (por defecto, la del servidor) y la respuesta la devuelve. `PUT /tickets/{id}` la acepta; sin `hora` se conserva.
 - **Panel:** campo *Hora de entrada* en *Nuevo ticket* (arranca en la hora local) y en el modal de edición. Las tablas y el CSV muestran `dd/mm/aaaa HH:MM`; los tickets sin hora, solo la fecha.
 - El listado se ordena por fecha, hora e id.
+- La pantalla de **Facturas** también muestra la hora en el detalle de pesadas.
+- **Panel abierto mucho tiempo:** si no se tocan los campos de fecha y hora, al guardar se usa el momento actual (antes quedaba la hora en que se abrió la página, y pasada la medianoche la fecha de ayer).
 
 ### Decisiones
 
