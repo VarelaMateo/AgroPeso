@@ -339,6 +339,17 @@ def test_editar_fecha_del_ticket(session, proveedor):
     assert client.get(f"/tickets/{ticket['id']}").json()["fecha"] == "2025-03-10"
 
 
+def test_crear_ticket_guarda_la_hora_y_editar_sin_hora_la_conserva(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    ticket = crear_ticket_api(proveedor, hora="08:30")
+    assert ticket["hora"] == "08:30:00"
+    r = client.put(f"/tickets/{ticket['id']}", json={**TICKET, "supplier_id": proveedor.id})
+    assert r.json()["hora"] == "08:30:00"
+    r = client.put(f"/tickets/{ticket['id']}", json={**TICKET, "supplier_id": proveedor.id, "hora": "14:05"})
+    assert r.json()["hora"] == "14:05:00"
+
+
 
 # --- Facturación (base real, se deshace con rollback) ---
 

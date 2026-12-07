@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, time
 from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -47,6 +47,8 @@ class TicketCreate(TicketBase):
     )
 
     fecha: date = Field(default_factory=date.today)
+    # El frontend manda la hora local; la del servidor es solo el respaldo
+    hora: time = Field(default_factory=lambda: datetime.now().time().replace(microsecond=0))
 
 class TicketClose (BaseModel):
     """Lo que el cliente envía para cerrar un ticket abierto (segunda pesada)."""
@@ -63,6 +65,7 @@ class TicketResponse(TicketBase):
 
     id: int
     fecha: date
+    hora: Optional[time] = None
     estado: EstadoTicket
     peso_neto: Optional[int] = None
     facturado: bool = False
@@ -83,6 +86,7 @@ class TicketUpdate(BaseModel):
                 "supplier_id": 1,
                 "product_id": None,
                 "fecha": "2026-11-15",
+                "hora": "08:30:00",
             }
         },
     )
@@ -94,3 +98,4 @@ class TicketUpdate(BaseModel):
     supplier_id: int = Field(gt=0)
     product_id: Optional[int] = Field(default=None, gt=0)
     fecha: Optional[date] = None  # None: se conserva la fecha que tenía el ticket
+    hora: Optional[time] = None  # None: se conserva la hora que tenía el ticket

@@ -1,9 +1,9 @@
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 from enum import Enum
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, Integer, String, Date, ForeignKey, func
+from sqlalchemy import Boolean, Column, Integer, String, Date, Time, ForeignKey, func
 from sqlalchemy.orm import relationship
 
 from config.database import Base
@@ -27,6 +27,7 @@ class Ticket:  # Entidad pura
     id: Optional[int] = None
     facturado: bool = False  # todo ticket nace sin facturar
     factura_id: Optional[int] = None  # la factura que lo incluye
+    hora: Optional[time] = None  # hora de entrada; None en tickets anteriores a la columna
 
     @property
     def peso_neto(self) -> Optional[int]:
@@ -40,6 +41,7 @@ class TicketDB(Base):  # Tabla de MySQL
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     fecha = Column(Date, server_default=func.curdate(), nullable=False)
+    hora = Column(Time, nullable=True)  # nullable: los tickets viejos no tienen hora
 
     chofer = Column(String(200), nullable=False)
     transporte = Column(String(50), default="Equipo")

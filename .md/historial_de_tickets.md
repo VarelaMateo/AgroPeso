@@ -1237,3 +1237,22 @@ Cambio de plan respecto de la fase 1: en vez de una sola app para todas las bás
 
 - `tests/test_seguridad.py`: `/` redirige al login, se sirven el HTML y el JS, `/tickets/` sigue respondiendo la API (`401` sin token) y fuera de `frontend/` no se sirve nada.
 - En local, con `uvicorn` solo (sin Live Server): `http://localhost:8000` abre el login, que llama a `http://localhost:8000/auth/login` sin errores de CORS.
+
+## MejorasVentas-001: hora de entrada en el ticket
+
+Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enfocada en lo que pide una báscula al venderse.
+
+- **Columna `tickets.hora`** (`TIME`, nullable), migración `0002_hora_del_ticket`. Los tickets ya cargados quedan sin hora: no se inventa una.
+- **API:** `POST /tickets/` acepta `hora` (por defecto, la del servidor) y la respuesta la devuelve. `PUT /tickets/{id}` la acepta; sin `hora` se conserva.
+- **Panel:** campo *Hora de entrada* en *Nuevo ticket* (arranca en la hora local) y en el modal de edición. Las tablas y el CSV muestran `dd/mm/aaaa HH:MM`; los tickets sin hora, solo la fecha.
+- El listado se ordena por fecha, hora e id.
+
+### Decisiones
+
+- **Columna aparte y no `fecha` → `DATETIME`:** la facturación compara `fecha` con `fecha_desde`/`fecha_hasta` (`DATE`); con un `DATETIME` los tickets del último día después de las 00:00 quedarían afuera.
+- **La hora la manda el panel**, igual que la fecha, para no depender de la zona horaria del servidor (Railway corre en UTC).
+- Quien haya probado el AGROPESO-035 y no deshizo su `0002` choca con esta `0002`: hay que bajar a `0001` antes de actualizar.
+
+### Verificación
+
+- `tests/test_endpoints.py`: crear con hora la guarda, editar sin hora la conserva y con hora la cambia.

@@ -68,6 +68,17 @@ function formatoFecha(fecha){
     return fecha.split("-").reverse().join("/");
 }
 
+// Hora local en formato HH:MM
+function horaActual() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+// "20/11/2026 14:35"; los tickets anteriores a la hora muestran solo la fecha
+function formatoFechaHora(t) {
+    return t.hora ? `${formatoFecha(t.fecha)} ${t.hora.slice(0, 5)}` : formatoFecha(t.fecha);
+}
+
 function formatoPeso(valor) {
     return valor === null ? "—" : valor.toLocaleString("es-AR");
 }
@@ -256,7 +267,7 @@ function renderizarTabla() {
         const fila = document.createElement("tr");
         fila.append(
             crearCelda(t.id),
-            crearCelda(formatoFecha(t.fecha)),
+            crearCelda(formatoFechaHora(t)),
             crearCelda(t.chofer),
             crearCelda(t.patente ?? "—"),
             crearCelda(proveedoresPorId[t.supplier_id] ?? t.supplier_id),
@@ -676,6 +687,7 @@ const modalEditar = document.getElementById("modal-editar-ticket");
 const formEditar = document.getElementById("form-editar");
 const editarTitulo = document.getElementById("editar-titulo");
 const editarFecha = document.getElementById("editar-fecha");
+const editarHora = document.getElementById("editar-hora");
 const editarChofer = document.getElementById("editar-chofer");
 const editarPatente = document.getElementById("editar-patente");
 const editarProveedor = document.getElementById("editar-proveedor");
@@ -727,6 +739,7 @@ function abrirModalEditar(ticket) {
 
     editarFecha.value = ticket.fecha;
     editarFecha.max = fechaDeHoy();
+    editarHora.value = ticket.hora ? ticket.hora.slice(0, 5) : "";
     editarChofer.value = ticket.chofer;
     editarPatente.value = ticket.patente ?? "";
     editarProveedor.value = String(ticket.supplier_id);
@@ -771,6 +784,7 @@ formEditar.addEventListener("submit", async (event) => {
     const brutoTexto = editarBruto.value.trim();
     const datos = {
         fecha: editarFecha.value,
+        hora: editarHora.value || null, // vacío: se conserva la que tenía
         chofer: editarChofer.value.trim(),
         patente: editarPatente.value.trim() || null,
         peso_tara: Number(editarTara.value),
@@ -866,6 +880,7 @@ async function cerrarTicketPorId() {
 function prepararCampoFecha() {
     form.fecha.value = fechaDeHoy();
     form.fecha.max = fechaDeHoy();
+    form.hora.value = horaActual();
 }
 
 form.addEventListener("submit", async (event) => {
@@ -879,6 +894,7 @@ form.addEventListener("submit", async (event) => {
     }
     const datos = {
         fecha, // se manda la fecha local: así no depende de la zona horaria del servidor
+        hora: form.hora.value || horaActual(), // idem con la hora de entrada
         chofer: form.chofer.value.trim(),
         patente: form.patente.value.trim() || null,
         peso_tara: Number(form.peso_tara.value),

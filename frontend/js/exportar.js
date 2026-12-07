@@ -50,7 +50,7 @@ function generarCSV(tickets, nombreProveedor, nombreProducto) {
     for (const t of tickets) {
         filas.push([
             celdaNumero(t.id),
-            celdaTexto(t.fecha.split("-").reverse().join("/")),
+            celdaTexto(t.fecha.split("-").reverse().join("/") + (t.hora ? ` ${t.hora.slice(0, 5)}` : "")),
             celdaTexto(t.estado === "cerrado" ? "Cerrado" : "Abierto"),
             celdaTexto(nombreProveedor(t)),
             celdaTexto(t.product_id === null ? "-" : nombreProducto(t)),

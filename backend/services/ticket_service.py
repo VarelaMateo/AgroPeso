@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from typing import Optional
 
 from repository.product_repository import ProductRepository
@@ -45,7 +45,7 @@ class TicketService:
 
     def editar_ticket(self, ticket_id: int, chofer: str, patente: Optional[str], peso_tara: int,
                       peso_bruto: Optional[int], supplier_id: int, product_id: Optional[int],
-                      fecha: Optional[date] = None) -> Ticket:
+                      fecha: Optional[date] = None, hora: Optional[time] = None) -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
         if fecha is not None:
             self.validar_fecha(fecha)
@@ -67,6 +67,8 @@ class TicketService:
 
         if fecha is not None:  # sin fecha se conserva la que tenía
             ticket.fecha = fecha
+        if hora is not None:  # sin hora se conserva la que tenía
+            ticket.hora = hora
         ticket.chofer = chofer
         ticket.patente = patente
         ticket.peso_tara = peso_tara
