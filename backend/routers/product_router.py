@@ -8,7 +8,7 @@ from models.user_model import UsuarioActual
 from repository.product_repository import ProductRepository
 from schemas.product_schema import ProductCreate, ProductResponse
 from services.product_service import ProductService
-from utils.exceptions import ProductoDuplicadoError
+from utils.exceptions import ProductoDuplicadoError, ReferenciaNoEncontradaError, ReglaNegocioError
 
 router = APIRouter(prefix = "/products", tags = ["Products"])
 
@@ -27,4 +27,26 @@ def crear_producto(datos: ProductCreate, db: Session = Depends(get_db), user: Us
     try:
         return service.crear_producto(producto)
     except ProductoDuplicadoError as e:
+        raise HTTPException(status_code = 409, detail = str(e))
+
+
+@router.put("/{product_id}", response_model = ProductResponse)
+def modificar_producto(product_id: int, datos: ProductCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    exigir_admin(user)
+    try:
+        return ProductService(ProductRepository(db)).modificar_producto(product_id, datos.name)
+    except ReferenciaNoEncontradaError as e:
+        raise HTTPException(status_code = 404, detail = str(e))
+    except ProductoDuplicadoError as e:
+        raise HTTPException(status_code = 409, detail = str(e))
+
+
+@router.delete("/{product_id}", status_code = 204)
+def eliminar_producto(product_id: int, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    exigir_admin(user)
+    try:
+        ProductService(ProductRepository(db)).eliminar_producto(product_id)
+    except ReferenciaNoEncontradaError as e:
+        raise HTTPException(status_code = 404, detail = str(e))
+    except ReglaNegocioError as e:
         raise HTTPException(status_code = 409, detail = str(e))

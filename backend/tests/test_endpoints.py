@@ -385,3 +385,12 @@ def test_dar_de_baja_corta_la_sesion_abierta(session, proveedor):
     cliente.activo = False
     repo.update_user(cliente)
     assert client.get("/tickets/", headers=cabecera).status_code == 401  # el token no venció, pero ya no entra
+
+
+def test_cliente_no_puede_listar_usuarios_ni_editar_proveedores_o_productos():
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    assert client.get("/users/").status_code == 403
+    assert client.put("/suppliers/1", json={"name": "x"}).status_code == 403
+    assert client.delete("/suppliers/1").status_code == 403
+    assert client.put("/products/1", json={"name": "x"}).status_code == 403
+    assert client.delete("/products/1").status_code == 403

@@ -132,14 +132,14 @@ function crearCeldaAcciones(ticket) {
     return celda;
 }
 
-function mostrarFilaUnica(texto) {
+function mostrarFilaUnica(texto, tbody = tablaHistorial, columnas = 11) {
     const fila = document.createElement("tr");
     const celda = document.createElement("td");
-    celda.colSpan = 11;
+    celda.colSpan = columnas;
     celda.className = "w3-center";
     celda.textContent = texto;
     fila.appendChild(celda);
-    tablaHistorial.replaceChildren(fila);
+    tbody.replaceChildren(fila);
 }
 
 // ---------- Modal (reemplaza prompt y alert) ----------
@@ -165,14 +165,14 @@ function cerrarModal(valor) {
     if (resolver) resolver(valor);
 }
 
-function abrirModal({ titulo, texto = "", conCampo = false, tipo = "text", placeholder = "",
+function abrirModal({ titulo, texto = "", conCampo = false, tipo = "text", placeholder = "", valor = "",
                       validar = null, textoAceptar = "Aceptar", conCancelar = true }) {
     modalTitulo.textContent = titulo;
     modalTexto.textContent = texto;
     modalCampo.style.display = conCampo ? "block" : "none";
     modalInput.type = tipo;
     modalInput.placeholder = placeholder;
-    modalInput.value = "";
+    modalInput.value = valor;
     modalError.style.display = "none";
     modalAceptar.textContent = textoAceptar;
     modalCancelar.style.display = conCancelar ? "inline-block" : "none";
@@ -220,6 +220,7 @@ document.addEventListener("keydown", (event) => {
     if (modal.style.display === "block") cerrarModal(null);
     else if (modalCliente.style.display === "block") cerrarModalCliente();
     else if (modalEditar.style.display === "block") cerrarModalEditar();
+    else if (modalLista.style.display === "block") cerrarLista();
 });
 
 
@@ -407,40 +408,6 @@ async function cargarProveedores() {
     }
 }
 
-async function agregarProveedores() {
-     const nombre = await pedirDato({
-        titulo: "Agregar proveedor",
-        texto: "Nombre del nuevo proveedor",
-        placeholder: "Ej: Berg",
-        textoAceptar: "Guardar",
-        validar: (v) => {
-            if (v === "") return "El nombre es obligatorio";
-            if (v.length > 200) return "Máximo 200 caracteres";
-            return null;
-        },
-    });
-    if (nombre === null) return;
-
-    try {
-        const respuesta = await fetchConToken(API_PROVEEDORES, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: nombre }),
-        });
-        if (!respuesta.ok) {
-            const error = await respuesta.json().catch(() => ({}));
-            await avisar(`No se pudo crear el proveedor: ${error.detail ? textoDeError(error.detail) : respuesta.status}`, "Error");
-            return;
-        }
-        await cargarProveedores();
-        renderizarTabla();
-        mostrarMensaje(`Proveedor "${nombre}" creado`, "ok");
-    } catch (error) {
-        console.error("Error al crear el proveedor:", error);
-        await avisar("No se pudo conectar con el servidor.", "Error");
-    }
-}
-
 // Productos
 
 async function cargarProductos() {
@@ -464,38 +431,120 @@ async function cargarProductos() {
     }
 }
 
-async function agregarProducto() {
-    const nombre = await pedirDato({
-        titulo: "Agregar producto",
-        texto: "Nombre del nuevo producto",
-        placeholder: "Ej: Soja",
-        textoAceptar: "Guardar",
-        validar: (v) => {
-            if (v === "") return "El nombre es obligatorio";
-            if (v.length > 200) return "Máximo 200 caracteres";
-            return null;
-        },
-    });
-    if (nombre === null) return;
+// Proveedores y productos: la misma lista sirve para agregar, renombrar y borrar
 
+const modalLista = document.getElementById("modal-lista");
+const listaTitulo = document.getElementById("lista-titulo");
+const listaItems = document.getElementById("lista-items");
+
+const CATALOGOS = {
+    proveedor: { titulo: "Proveedores", nombre: "proveedor", api: API_PROVEEDORES, placeholder: "Ej: Berg",
+                 porId: () => proveedoresPorId, recargar: cargarProveedores },
+    producto: { titulo: "Productos", nombre: "producto", api: API_PRODUCTOS, placeholder: "Ej: Soja",
+                porId: () => productosPorId, recargar: cargarProductos },
+};
+let catalogo = null; // el que está abierto
+
+function validarNombre(v) {
+    if (v === "") return "El nombre es obligatorio";
+    if (v.length > 200) return "Máximo 200 caracteres";
+    return null;
+}
+
+function renderizarLista() {
+    const items = Object.entries(catalogo.porId()).sort((a, b) => a[1].localeCompare(b[1]));
+    if (items.length === 0) return mostrarFilaUnica(`No hay ${catalogo.titulo.toLowerCase()} cargados`, listaItems, 2);
+
+    const filas = items.map(([id, nombre]) => {
+        const fila = document.createElement("tr");
+        const acciones = document.createElement("td");
+        acciones.className = "w3-right-align";
+        acciones.style.whiteSpace = "nowrap";
+        acciones.append(
+            crearBotonAccion("Editar", "w3-light-grey", () => renombrarEnCatalogo(id, nombre)),
+            crearBotonAccion("Borrar", "w3-red", () => borrarDeCatalogo(id, nombre)),
+        );
+        fila.append(crearCelda(nombre), acciones);
+        return fila;
+    });
+    listaItems.replaceChildren(...filas);
+}
+
+function abrirLista(tipo) {
+    catalogo = CATALOGOS[tipo];
+    listaTitulo.textContent = catalogo.titulo;
+    renderizarLista();
+    modalLista.style.display = "block";
+}
+
+function cerrarLista() {
+    modalLista.style.display = "none";
+}
+
+// POST, PUT o DELETE; si sale bien recarga la lista, los selects y la tabla de tickets (muestra los nombres)
+async function enviarCatalogo(method, url, nombre, textoOk) {
     try {
-        const respuesta = await fetchConToken(API_PRODUCTOS, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: nombre }),
-        });
+        const opciones = { method };
+        if (nombre !== null) {
+            opciones.headers = { "Content-Type": "application/json" };
+            opciones.body = JSON.stringify({ name: nombre });
+        }
+        const respuesta = await fetchConToken(url, opciones);
         if (!respuesta.ok) {
             const error = await respuesta.json().catch(() => ({}));
-            await avisar(`No se pudo crear el producto: ${error.detail ? textoDeError(error.detail) : respuesta.status}`, "Error");
+            await avisar(`No se pudo guardar el ${catalogo.nombre}: ${error.detail ? textoDeError(error.detail) : respuesta.status}`, "Error");
             return;
         }
-        await cargarProductos();
-        mostrarMensaje(`Producto "${nombre}" creado`, "ok");
+        await catalogo.recargar();
+        renderizarLista();
+        renderizarTabla();
+        renderizarEstadisticas();
+        mostrarMensaje(textoOk, "ok");
     } catch (error) {
-        console.error("Error al crear el producto:", error);
+        console.error(`Error al guardar el ${catalogo.nombre}:`, error);
         await avisar("No se pudo conectar con el servidor.", "Error");
     }
 }
+
+async function agregarEnCatalogo() {
+    const nombre = await pedirDato({
+        titulo: `Agregar ${catalogo.nombre}`,
+        texto: `Nombre del nuevo ${catalogo.nombre}`,
+        placeholder: catalogo.placeholder,
+        textoAceptar: "Guardar",
+        validar: validarNombre,
+    });
+    if (nombre === null) return;
+    await enviarCatalogo("POST", catalogo.api, nombre, `"${nombre}" creado`);
+}
+
+async function renombrarEnCatalogo(id, actual) {
+    const nombre = await pedirDato({
+        titulo: `Editar ${catalogo.nombre}`,
+        texto: "Nuevo nombre",
+        valor: actual,
+        textoAceptar: "Guardar",
+        validar: validarNombre,
+    });
+    if (nombre === null || nombre === actual) return;
+    await enviarCatalogo("PUT", `${catalogo.api}${id}`, nombre, `"${actual}" ahora se llama "${nombre}"`);
+}
+
+async function borrarDeCatalogo(id, nombre) {
+    const confirmado = await abrirModal({
+        titulo: `Borrar ${catalogo.nombre}`,
+        texto: `¿Borrar "${nombre}"? Solo se puede si no tiene tickets cargados; si los tiene, podés renombrarlo.`,
+        textoAceptar: "Sí, borrar",
+    });
+    if (confirmado === null) return;
+    await enviarCatalogo("DELETE", `${catalogo.api}${id}`, null, `"${nombre}" borrado`);
+}
+
+document.getElementById("lista-agregar").addEventListener("click", agregarEnCatalogo);
+document.getElementById("lista-cerrar").addEventListener("click", cerrarLista);
+modalLista.addEventListener("click", (event) => {
+    if (event.target === modalLista) cerrarLista(); // clic en el fondo oscuro
+});
 
 // Clientes (modal propio: tiene varios campos)
 
@@ -566,9 +615,44 @@ async function eliminarCliente(username, supplierId) {
     }
 }
 
+// Lista de clientes cargados: elegir uno completa usuario y proveedor para modificarlo o darlo de baja
+const listaClientes = document.getElementById("lista-clientes");
+
+async function cargarClientes() {
+    mostrarFilaUnica("Cargando...", listaClientes, 3);
+    try {
+        const respuesta = await fetchConToken(API_USUARIOS);
+        if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
+        const clientes = await respuesta.json();
+        if (clientes.length === 0) return mostrarFilaUnica("No hay clientes cargados", listaClientes, 3);
+
+        const filas = clientes.map((c) => {
+            const fila = document.createElement("tr");
+            const usuario = document.createElement("td");
+            usuario.appendChild(crearBotonAccion(c.username, "w3-light-grey", () => {
+                clienteUsername.value = c.username;
+                clienteProveedor.value = String(c.supplier_id);
+                usuarioSugerido = "";
+                (modoEliminarCliente ? clienteGuardar : clientePassword).focus();
+            }));
+            fila.append(
+                usuario,
+                crearCelda(proveedoresPorId[c.supplier_id] ?? c.supplier_id),
+                crearCelda(c.activo ? "Activo" : "Dado de baja"),
+            );
+            return fila;
+        });
+        listaClientes.replaceChildren(...filas);
+    } catch (error) {
+        console.error("Error al cargar los clientes:", error);
+        mostrarFilaUnica("No se pudo cargar la lista de clientes", listaClientes, 3);
+    }
+}
+
 function abrirModalCliente() {
     formCliente.reset();
     ponerModoCliente(false);
+    cargarClientes();
 
     // Mismos proveedores que el formulario de tickets, ya cargados en proveedoresPorId
     const proveedores = Object.entries(proveedoresPorId).sort((a, b) => a[1].localeCompare(b[1]));
@@ -1006,8 +1090,8 @@ async function descargarBackupManual() {
 
 document.getElementById("btn-logout").addEventListener("click", cerrarSesion);
 document.getElementById("btn-cerrar").addEventListener("click", cerrarTicketPorId);
-document.getElementById("btn-proveedor").addEventListener("click", agregarProveedores);
-document.getElementById("btn-producto").addEventListener("click", agregarProducto);
+document.getElementById("btn-proveedor").addEventListener("click", () => abrirLista("proveedor"));
+document.getElementById("btn-producto").addEventListener("click", () => abrirLista("producto"));
 document.getElementById("btn-cliente").addEventListener("click", abrirModalCliente);
 botonBackup.addEventListener("click", descargarBackupManual);
 
