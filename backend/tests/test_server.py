@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 import pytest
 
@@ -315,6 +315,41 @@ def test_editar_con_fecha_futura_lanza_error_y_no_cambia(service):
     guardado = service.obtener_ticket(abierto.id)
     assert (guardado.chofer, guardado.fecha) == ("Ivan Derio", date.today())
 
+
+
+@pytest.fixture
+def son_las_10(monkeypatch):
+    monkeypatch.setattr("services.ticket_service.ahora", lambda: datetime(2026, 12, 7, 10, 0))
+
+
+def ticket_del_7_de_diciembre(hora):
+    ticket = crear_ticket(15160, None)
+    ticket.fecha, ticket.hora = date(2026, 12, 7), hora
+    return ticket
+
+
+def test_registrar_ticket_con_hora_futura_lanza_error_y_no_guarda(service, son_las_10):
+    with pytest.raises(ReglaNegocioError):
+        service.registrar_pesada(ticket_del_7_de_diciembre(time(11, 0)))
+    assert service.obtener_todos_los_tickets(ADMIN) == []
+
+
+def test_hora_hasta_5_minutos_adelantada_se_acepta(service, son_las_10):
+    assert service.registrar_pesada(ticket_del_7_de_diciembre(time(10, 5))).hora == time(10, 5)
+
+
+def test_hora_futura_de_un_dia_pasado_es_valida(service, son_las_10):
+    ticket = ticket_del_7_de_diciembre(time(23, 59))
+    ticket.fecha = date(2026, 12, 6)
+    assert service.registrar_pesada(ticket).hora == time(23, 59)
+
+
+def test_editar_con_hora_futura_lanza_error_y_no_cambia(service, son_las_10):
+    abierto = service.registrar_pesada(ticket_del_7_de_diciembre(time(8, 0)))
+    with pytest.raises(ReglaNegocioError):
+        editar(service, abierto.id, chofer="Otro", hora=time(11, 0))
+    guardado = service.obtener_ticket(abierto.id)
+    assert (guardado.chofer, guardado.hora) == ("Ivan Derio", time(8, 0))
 
 
 # --- Facturación ---

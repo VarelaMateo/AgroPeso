@@ -28,7 +28,7 @@ class TicketRepository:
         return self._to_entity(ticket_db)
 
     def get_all_tickets(self, estado: Optional[EstadoTicket] = None, supplier_id = None) -> list[Ticket]:
-        consulta = select(TicketDB).order_by(TicketDB.fecha.desc(), TicketDB.id.desc())
+        consulta = select(TicketDB).order_by(TicketDB.fecha.desc(), TicketDB.hora.desc(), TicketDB.id.desc())
         if estado is not None:
             consulta = consulta.where(TicketDB.estado == estado.value)
         if supplier_id is not None:
@@ -40,6 +40,7 @@ class TicketRepository:
         if ticket_db is None:
             return None
         ticket_db.fecha = ticket.fecha
+        ticket_db.hora = ticket.hora
         ticket_db.chofer = ticket.chofer
         ticket_db.patente = ticket.patente
         ticket_db.transporte = ticket.transporte
@@ -60,6 +61,7 @@ class TicketRepository:
     def _to_db (self, ticket: Ticket) -> TicketDB:
         return TicketDB(
             fecha = ticket.fecha,
+            hora = ticket.hora,
             chofer = ticket.chofer,
             patente=ticket.patente,
             peso_tara=ticket.peso_tara,
@@ -78,6 +80,7 @@ class TicketRepository:
         return Ticket(
             id = ticket_db.id,
             fecha = ticket_db.fecha,
+            hora = ticket_db.hora,
             chofer = ticket_db.chofer,
             patente = ticket_db.patente,
             peso_tara = ticket_db.peso_tara,

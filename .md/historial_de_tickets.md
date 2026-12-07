@@ -1237,3 +1237,29 @@ Cambio de plan respecto de la fase 1: en vez de una sola app para todas las bás
 
 - `tests/test_seguridad.py`: `/` redirige al login, se sirven el HTML y el JS, `/tickets/` sigue respondiendo la API (`401` sin token) y fuera de `frontend/` no se sirve nada.
 - En local, con `uvicorn` solo (sin Live Server): `http://localhost:8000` abre el login, que llama a `http://localhost:8000/auth/login` sin errores de CORS.
+
+## MejorasVentas-001: hora de entrada en el ticket
+
+Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enfocada en lo que pide una báscula al venderse.
+
+- **Columna `tickets.hora`** (`TIME`, nullable), migración `0002_hora_del_ticket`. Los tickets ya cargados quedan sin hora: no se inventa una.
+- **API:** `POST /tickets/` acepta `hora` (por defecto, la del servidor) y la respuesta la devuelve. `PUT /tickets/{id}` la acepta; sin `hora` se conserva.
+- **Panel:** campo *Hora de entrada* en *Nuevo ticket* (arranca en la hora local) y en el modal de edición. Las tablas y el CSV muestran `dd/mm/aaaa HH:MM`; los tickets sin hora, solo la fecha.
+- El listado se ordena por fecha, hora e id.
+- **Hora futura:** si la fecha es hoy, la hora no puede ser posterior a la actual (`400`; el panel lo avisa antes de mandar). El backend da 5 minutos de margen por si el reloj de la PC está adelantado.
+- La pantalla de **Facturas** también muestra la hora en el detalle de pesadas.
+- **Panel abierto mucho tiempo:** si no se tocan los campos de fecha y hora, al guardar se usa el momento actual (antes quedaba la hora en que se abrió la página, y pasada la medianoche la fecha de ayer).
+
+### Decisiones
+
+- **Columna aparte y no `fecha` → `DATETIME`:** la facturación compara `fecha` con `fecha_desde`/`fecha_hasta` (`DATE`); con un `DATETIME` los tickets del último día después de las 00:00 quedarían afuera.
+- **La hora la manda el panel**, igual que la fecha. Si no llega (otro cliente de la API), el backend usa la hora de Argentina (`utils/hora_local.py`, UTC−3 fijo) y no la del servidor: Railway corre en UTC y la hora salía 3 horas adelantada. La fecha por defecto y el control de "fecha posterior a hoy" usan el mismo reloj.
+- **Filtros solo por fecha:** desde/hasta, "hoy", el mes y la facturación siguen mirando `fecha`. La hora solo se muestra.
+- Quien haya probado el AGROPESO-035 y no deshizo su `0002` choca con esta `0002`: hay que bajar a `0001` antes de actualizar.
+
+### Verificación
+
+- `tests/test_endpoints.py`: crear con hora la guarda, editar sin hora la conserva y con hora la cambia.
+- `tests/test_server.py`: hora futura al crear y al editar da error y no guarda; hasta 5 minutos adelantada se acepta; una hora "futura" de un día pasado es válida.
+- `tests/test_hora_local.py`: la fecha y hora por defecto son las de Argentina aunque el servidor esté en UTC.
+- El backup escribe la columna como `'08:30:00'`; la migración solo agrega una columna nullable, así que al subir no toca los tickets existentes.

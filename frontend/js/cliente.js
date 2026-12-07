@@ -56,6 +56,11 @@ function formatoFecha(fecha) {
     return fecha.split("-").reverse().join("/");
 }
 
+// "20/11/2026 14:35"; los tickets anteriores a la hora muestran solo la fecha
+function formatoFechaHora(t) {
+    return t.hora ? `${formatoFecha(t.fecha)} ${t.hora.slice(0, 5)}` : formatoFecha(t.fecha);
+}
+
 function formatoPeso(valor) {
     return valor === null ? "—" : valor.toLocaleString("es-AR");
 }
@@ -156,7 +161,7 @@ function filaTicketCompleta(t) {
     const fila = document.createElement("tr");
     fila.append(
         crearCelda(t.id),
-        crearCelda(formatoFecha(t.fecha)),
+        crearCelda(formatoFechaHora(t)),
         crearCelda(t.chofer),
         crearCelda(t.patente ?? "—"),
         crearCelda(nombreProducto(t.product_id)),
@@ -172,7 +177,7 @@ function filaTicketMes(t) {
     const fila = document.createElement("tr");
     fila.append(
         crearCelda(t.id),
-        crearCelda(formatoFecha(t.fecha)),
+        crearCelda(formatoFechaHora(t)),
         crearCelda(t.patente ?? "—"),
         crearCelda(nombreProducto(t.product_id)),
         crearCelda(formatoPeso(t.peso_neto)),
