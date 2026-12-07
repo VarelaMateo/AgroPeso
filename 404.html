@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>AgroPeso</title>
+  <script>
+    // AgroPeso se mudó a su propio servidor (AGROPESO-036). Los links viejos siguen andando:
+    // .../AgroPeso/frontend/html/admin.html → .../html/admin.html; cualquier otro → login.
+    var NUEVA = "https://agropeso-production.up.railway.app";
+    var ruta = location.pathname.replace(/^\/AgroPeso\/frontend/, "");
+    location.replace(NUEVA + (/^\/html\/[\w-]+\.html$/.test(ruta) ? ruta : "/"));
+  </script>
+</head>
+<body>
+  <p>AgroPeso se mudó a <a href="https://agropeso-production.up.railway.app/">agropeso-production.up.railway.app</a>.</p>
+</body>
+</html>
