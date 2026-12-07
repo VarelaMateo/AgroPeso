@@ -60,4 +60,4 @@ class UserResponse(BaseModel):
     username: str
     rol: Rol
     supplier_id: Optional[int] = None
-    
+    activo: bool = True

@@ -106,3 +106,36 @@ def test_repositorio_traduce_integrity_error_a_duplicado():
     with pytest.raises(ProductoDuplicadoError):
         ProductRepository(sesion).create_product(ProductEntity(name="Soja"))
     assert sesion.hizo_rollback
+
+
+# --- MejorasVentas-001: editar y borrar productos (base real, se deshace con rollback) ---
+
+from models.ticket_model import TicketDB
+from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError
+
+
+def test_servicio_renombra_producto(session, producto):
+    service = ProductService(ProductRepository(session))
+    assert service.modificar_producto(producto.id, "Soja corregida").name == "Soja corregida"
+
+
+def test_servicio_no_renombra_a_nombre_de_otro(session, producto):
+    service = ProductService(ProductRepository(session))
+    service.crear_producto(ProductEntity(name="Maiz test"))
+    with pytest.raises(ProductoDuplicadoError):
+        service.modificar_producto(producto.id, "MAIZ TEST")
+
+
+def test_servicio_borra_producto_sin_uso(session, producto):
+    service = ProductService(ProductRepository(session))
+    service.eliminar_producto(producto.id)
+    assert ProductRepository(session).get_product_by_id(producto.id) is None
+    with pytest.raises(ReferenciaNoEncontradaError):
+        service.modificar_producto(producto.id, "Nada")
+
+
+def test_servicio_no_borra_producto_con_tickets(session, proveedor, producto):
+    session.add(TicketDB(chofer="Chofer", peso_tara=1000, supplier_id=proveedor.id, product_id=producto.id))
+    session.commit()
+    with pytest.raises(ReglaNegocioError):
+        ProductService(ProductRepository(session)).eliminar_producto(producto.id)

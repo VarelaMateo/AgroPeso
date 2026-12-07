@@ -182,6 +182,8 @@ Todos los campos de la factura más `id` y `cantidad_tickets` (pesadas incluidas
 |---|---|---|---|
 | GET | `/suppliers/` | Lista los proveedores, ordenados por nombre | `list[SupplierResponse]` (200) |
 | POST | `/suppliers/` | Crea un proveedor. Si el nombre ya existe (sin distinguir mayúsculas) responde 409 | `SupplierResponse` (201) |
+| PUT | `/suppliers/{id}` | Renombra un proveedor. 404 si no existe; 409 si el nombre es de otro proveedor | `SupplierResponse` (200) |
+| DELETE | `/suppliers/{id}` | Borra un proveedor. 404 si no existe; 409 si tiene tickets, facturas o clientes | sin cuerpo (204) |
 
 #### Autorización y Permisos en Proveedores
 
@@ -189,6 +191,8 @@ Todos los campos de la factura más `id` y `cantidad_tickets` (pesadas incluidas
 |---|---|---|---|
 | `GET /suppliers/` | ✅ | ✅ | 401 |
 | `POST /suppliers/` | ✅ | 403 | 401 |
+| `PUT /suppliers/{id}` | ✅ | 403 | 401 |
+| `DELETE /suppliers/{id}` | ✅ | 403 | 401 |
 
 ---
 
@@ -200,6 +204,8 @@ Todos los campos de la factura más `id` y `cantidad_tickets` (pesadas incluidas
 |---|---|---|---|
 | GET | `/products/` | Lista los productos, ordenados por nombre | `list[ProductResponse]` (200) |
 | POST | `/products/` | Crea un producto. Si el nombre ya existe (sin distinguir mayúsculas) responde 409 | `ProductResponse` (201) |
+| PUT | `/products/{id}` | Renombra un producto. 404 si no existe; 409 si el nombre es de otro producto | `ProductResponse` (200) |
+| DELETE | `/products/{id}` | Borra un producto. 404 si no existe; 409 si tiene tickets | sin cuerpo (204) |
 
 #### Autorización y Permisos en Productos
 
@@ -207,6 +213,8 @@ Todos los campos de la factura más `id` y `cantidad_tickets` (pesadas incluidas
 |---|---|---|---|
 | `GET /products/` | ✅ | ✅ | 401 |
 | `POST /products/` | ✅ | 403 | 401 |
+| `PUT /products/{id}` | ✅ | 403 | 401 |
+| `DELETE /products/{id}` | ✅ | 403 | 401 |
 
 #### Esquemas
 
@@ -226,6 +234,7 @@ Al crear un ticket, `product_id` es opcional; si se envía y no existe, la API r
 
 | Método | Ruta | Descripción | Respuesta |
 |---|---|---|---|
+| GET | `/users/` | Lista los clientes (rol `cliente`) ordenados por usuario, con `activo` | `list[UserResponse]` (200) |
 | POST | `/users/` | Da de alta un usuario con rol `cliente` asociado a un proveedor | `UserResponse` (201) |
 | PUT | `/users/` | Cambia la contraseña y el proveedor de un cliente existente (se busca por `username`) | `UserResponse` (200) |
 | DELETE | `/users/{username}?supplier_id=` | Baja lógica de un cliente: deja de poder entrar | sin cuerpo (204) |
@@ -234,6 +243,7 @@ Al crear un ticket, `product_id` es opcional; si se envía y no existe, la API r
 
 | Endpoint | Admin | Cliente | Sin token |
 |---|---|---|---|
+| `GET /users/` | ✅ | 403 | 401 |
 | `POST /users/` | ✅ | 403 | 401 |
 | `PUT /users/` | ✅ | 403 | 401 |
 | `DELETE /users/{username}` | ✅ | 403 | 401 |

@@ -1,7 +1,7 @@
 from models.suppliers import SupplierEntity
 from repository.supplier_repository import SupplierRepository
 from models.user_model import Rol
-from utils.exceptions import ProveedorDuplicadoError
+from utils.exceptions import ProveedorDuplicadoError, ReferenciaNoEncontradaError, ReglaNegocioError
 
 class SupplierService:
     def __init__(self, repository: SupplierRepository):
@@ -17,3 +17,23 @@ class SupplierService:
         if self.repository.get_supplier_by_name(supplier.name) is not None:
             raise ProveedorDuplicadoError(f"Ya existe un proveedor con el nombre '{supplier.name}'")
         return self.repository.create_supplier(supplier)
+
+    def _existente(self, supplier_id: int) -> SupplierEntity:
+        proveedor = self.repository.get_supplier_by_id(supplier_id)
+        if proveedor is None:
+            raise ReferenciaNoEncontradaError(f"No existe el proveedor con id {supplier_id}")
+        return proveedor
+
+    def modificar_proveedor(self, supplier_id: int, name: str) -> SupplierEntity:
+        self._existente(supplier_id)
+        otro = self.repository.get_supplier_by_name(name)
+        if otro is not None and otro.id != supplier_id:
+            raise ProveedorDuplicadoError(f"Ya existe un proveedor con el nombre '{name}'")
+        return self.repository.update_supplier(SupplierEntity(name = name, id = supplier_id))
+
+    def eliminar_proveedor(self, supplier_id: int) -> None:
+        """Solo se borra si nada lo usa: los tickets, facturas y clientes viejos no pueden quedar sin proveedor."""
+        proveedor = self._existente(supplier_id)
+        if self.repository.supplier_en_uso(supplier_id):
+            raise ReglaNegocioError(f"'{proveedor.name}' tiene tickets, facturas o clientes: no se puede borrar. Podés renombrarlo.")
+        self.repository.delete_supplier(supplier_id)

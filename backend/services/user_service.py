@@ -10,6 +10,9 @@ class UserService:
         self.repository = repository
         self.supplier_repository = supplier_repository
 
+    def listar_clientes(self) -> list[User]:
+        return self.repository.get_clients()
+
     def crear_cliente(self, username: str, password: str, supplier_id: int) -> User:
         if self.repository.get_user_by_username(username) is not None:
             raise UsuarioDuplicadoError(f"Ya existe el usuario '{username}'")

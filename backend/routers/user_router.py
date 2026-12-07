@@ -13,6 +13,12 @@ from utils.exceptions import ReglaNegocioError, UsuarioDuplicadoError, UsuarioNo
 router = APIRouter(prefix = "/users", tags = ["Users"])
 
 
+@router.get("/", response_model = list[UserResponse])
+def listar_clientes(db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    exigir_admin(user)
+    return UserService(UserRepository(db), SupplierRepository(db)).listar_clientes()
+
+
 @router.post("/", response_model = UserResponse, status_code = 201)
 def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
     exigir_admin(user)

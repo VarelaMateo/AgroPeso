@@ -9,7 +9,7 @@ from models.suppliers import SupplierEntity
 from repository.supplier_repository import SupplierRepository
 from schemas.supplier_schema import SupplierCreate, SupplierResponse
 from services.supplier_service import SupplierService
-from utils.exceptions import ProveedorDuplicadoError
+from utils.exceptions import ProveedorDuplicadoError, ReferenciaNoEncontradaError, ReglaNegocioError
 
 router = APIRouter(prefix = "/suppliers", tags=["Suppliers"])
 
@@ -29,3 +29,23 @@ def crear_proveedor(datos: SupplierCreate, db: Session = Depends(get_db), user: 
         raise HTTPException(status_code = 409, detail = str(e))
 
 
+@router.put("/{supplier_id}", response_model = SupplierResponse)
+def modificar_proveedor(supplier_id: int, datos: SupplierCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    exigir_admin(user)
+    try:
+        return SupplierService(SupplierRepository(db)).modificar_proveedor(supplier_id, datos.name)
+    except ReferenciaNoEncontradaError as e:
+        raise HTTPException(status_code = 404, detail = str(e))
+    except ProveedorDuplicadoError as e:
+        raise HTTPException(status_code = 409, detail = str(e))
+
+
+@router.delete("/{supplier_id}", status_code = 204)
+def eliminar_proveedor(supplier_id: int, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    exigir_admin(user)
+    try:
+        SupplierService(SupplierRepository(db)).eliminar_proveedor(supplier_id)
+    except ReferenciaNoEncontradaError as e:
+        raise HTTPException(status_code = 404, detail = str(e))
+    except ReglaNegocioError as e:
+        raise HTTPException(status_code = 409, detail = str(e))

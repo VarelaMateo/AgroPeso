@@ -15,6 +15,10 @@ class UserRepository:
         
         return self._to_entity(user_db) if user_db else None
 
+    def get_clients(self) -> list[User]:
+        consulta = select(UserDB).where(UserDB.rol == Rol.CLIENTE.value).order_by(UserDB.username)
+        return [self._to_entity(u) for u in self.session.scalars(consulta).all()]
+
     def create_user(self, user:User) -> User:
         user_db = self._to_db(user)
         self.session.add(user_db)

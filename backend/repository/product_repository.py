@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from models.products import Product, ProductEntity
+from models.ticket_model import TicketDB
 from utils.exceptions import ProductoDuplicadoError
 
 
@@ -41,6 +42,26 @@ class ProductRepository:
             raise ProductoDuplicadoError(f"Ya existe un producto con el nombre '{product.name}'")
         self.session.refresh(product_db)
         return self._to_entity(product_db)
+
+    def update_product(self, product: ProductEntity) -> ProductEntity:
+        product_db = self.session.get(Product, product.id)
+        product_db.name = product.name
+        try:
+            self.session.commit()
+        except IntegrityError:
+            self.session.rollback()
+            raise ProductoDuplicadoError(f"Ya existe un producto con el nombre '{product.name}'")
+        self.session.refresh(product_db)
+        return self._to_entity(product_db)
+
+    def product_en_uso(self, product_id: int) -> bool:
+        """True si algún ticket tiene este producto."""
+        consulta = select(TicketDB.id).where(TicketDB.product_id == product_id).limit(1)
+        return self.session.scalars(consulta).first() is not None
+
+    def delete_product(self, product_id: int) -> None:
+        self.session.delete(self.session.get(Product, product_id))
+        self.session.commit()
 
     def _to_db(self, product: ProductEntity) -> Product:
         return Product(name = product.name)
