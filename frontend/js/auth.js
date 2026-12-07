@@ -1,11 +1,10 @@
 // auth.js: manejo de sesión (JWT) compartido por todas las pantallas.
 // En login.html además maneja el envío del formulario.
 
-// En local (Live Server o archivo abierto) usa la API local; publicado, la de Railway.
-const ES_LOCAL = ["localhost", "127.0.0.1", ""].includes(location.hostname);
-const API_BASE = ES_LOCAL
-    ? "http://127.0.0.1:8000"
-    : "https://agropeso-production.up.railway.app";
+// La sirve el backend de cada báscula (Railway o uvicorn local): la API está en el mismo origen.
+// Con Live Server (puerto 5500) o el archivo abierto a mano, usa la API local.
+const SERVIDA_APARTE = location.protocol === "file:" || location.port === "5500";
+const API_BASE = SERVIDA_APARTE ? "http://127.0.0.1:8000" : location.origin;
 const TOKEN_KEY = "access_token";
 const PAGINAS_POR_ROL = {
     admin: "admin.html",

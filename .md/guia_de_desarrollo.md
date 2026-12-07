@@ -40,7 +40,9 @@ uvicorn main:app --reload
 La documentación interactiva (Swagger) estará disponible en `http://127.0.0.1:8000/docs`.
 
 ### 2. Levantar el Frontend
-Desde la carpeta `frontend/`:
+Desde AGROPESO-036 la API también sirve las pantallas: con el backend levantado alcanza con abrir `http://127.0.0.1:8000` (redirige al login), igual que en Railway.
+
+Para editar con recarga automática se puede seguir usando un servidor aparte en el puerto 5500 (en ese caso la API se busca en `127.0.0.1:8000`). Desde la carpeta `frontend/`:
 ```bash
 python3 -m http.server 5500
 ```

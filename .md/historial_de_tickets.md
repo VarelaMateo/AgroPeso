@@ -1209,3 +1209,31 @@ Prepara la base para las fases siguientes (una sola app para todas las básculas
 - `tests/test_endpoints.py`: número de ticket repetido responde `409`. Un token válido deja de servir (`401`) apenas se desactiva al cliente.
 - `tests/test_backup.py`: borra solo los backups vencidos y no toca archivos con otro nombre.
 - En la base local: `python create_table.py` la marcó como `0001` y `alembic current` muestra `0001 (head)`.
+
+
+---
+
+## AGROPESO-036: una instancia por báscula
+
+Cambio de plan respecto de la fase 1: en vez de una sola app para todas las básculas (multiempresa), **cada báscula tiene su propio servidor y su propia base**, todas desde la rama `main`. El modelo completo, el alta de una báscula y la regla de personalización están en [despliegue_por_bascula.md](despliegue_por_bascula.md).
+
+- **El backend sirve el frontend:** `main.py` monta la carpeta `frontend/` después de los routers (las rutas de la API se resuelven primero), y `/` redirige a `/html/login.html`. Cada báscula entra a su propia URL y recibe las pantallas y la API desde el mismo lugar.
+- **`auth.js`:** la API es `location.origin`. Solo con Live Server (puerto 5500) o el archivo abierto a mano usa `http://127.0.0.1:8000`. Ya no hay URLs de Railway en el código.
+- **CSP de los 5 HTML:** se sacó `agropeso-production.up.railway.app` de `connect-src`. Alcanza con `'self'`.
+- **`index.html` de la raíz eliminado:** solo servía para GitHub Pages.
+
+### Decisiones
+
+- **Se descartó AGROPESO-035** (tabla `empresas` y `empresa_id`), que nunca llegó a `dev`. Con una base por báscula no aporta nada. Quien haya probado el 035 en su base local tiene que deshacer la migración `0002`: si no, la API no arranca (*Can't locate revision '0002'*).
+- **Un proyecto de Railway por báscula**, para ver el costo de cada una por separado y poder darla de baja borrando el proyecto.
+
+### Después de publicar
+
+- La URL de la báscula actual (`agropeso-production.up.railway.app`) pasa a mostrar la app completa.
+- **Apagar GitHub Pages** (*Settings → Pages*): la copia de `varelamateo.github.io/AgroPeso` deja de funcionar, porque buscaría la API en `github.io`.
+- Recién entonces se puede pasar el repo a **privado**: con el plan gratuito, un repo privado no publica Pages.
+
+### Verificación
+
+- `tests/test_seguridad.py`: `/` redirige al login, se sirven el HTML y el JS, `/tickets/` sigue respondiendo la API (`401` sin token) y fuera de `frontend/` no se sirve nada.
+- En local, con `uvicorn` solo (sin Live Server): `http://localhost:8000` abre el login, que llama a `http://localhost:8000/auth/login` sin errores de CORS.
