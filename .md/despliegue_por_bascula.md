@@ -88,11 +88,17 @@ Por eso cada migración tiene que funcionar en cualquier base con datos reales, 
 
 ---
 
+## Link viejo de GitHub Pages
+
+Los primeros clientes usaban `varelamateo.github.io/AgroPeso`. Para no cambiarles la dirección, GitHub Pages publica la rama **`gh-pages`**, que solo tiene una página de redirección (`index.html` y `404.html`, iguales):
+
+- `.../AgroPeso/frontend/html/<pantalla>.html` → `https://agropeso-production.up.railway.app/html/<pantalla>.html`
+- Cualquier otra dirección → el login de Railway.
+
+La sesión no pasa de un sitio al otro: después de la redirección hay que iniciar sesión una vez.
+
+Si cambia la dirección de la báscula (por ejemplo, con un dominio propio), hay que cambiar la constante `NUEVA` en los dos archivos de la rama `gh-pages`.
+
 ## Repositorio privado
 
-El repo pasa a ser **privado** recién cuando AGROPESO-036 esté en producción, por dos motivos:
-
-- **GitHub Pages**: con el plan gratuito de GitHub, un repo privado no puede publicar Pages. Hoy el frontend se sirve desde `varelamateo.github.io/AgroPeso`, así que pasar el repo a privado antes lo dejaría sin frontend. Con el 036 el frontend lo sirve el backend y Pages deja de hacer falta.
-- **Railway** sigue desplegando sin problema, siempre que su GitHub App tenga acceso al repo.
-
-Después de pasarlo a privado, verificar que el próximo deploy de Railway tome el commit nuevo y apagar GitHub Pages (*Settings → Pages*).
+Con el plan gratuito de GitHub, un repo privado no puede publicar Pages. **Pasar el repo a privado corta la redirección**, así que conviene hacerlo recién cuando los clientes ya usen la dirección nueva (o con un plan pago de GitHub). Railway sigue desplegando sin problema, siempre que su GitHub App tenga acceso al repo.
