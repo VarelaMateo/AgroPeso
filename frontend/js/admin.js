@@ -68,6 +68,22 @@ function formatoFecha(fecha){
     return fecha.split("-").reverse().join("/");
 }
 
+// Hora local en formato HH:MM
+function horaActual() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+// Mismo control que TicketService.validar_hora: hoy, la hora no puede haber llegado todavía ("HH:MM" se compara como texto)
+function horaFutura(fecha, hora) {
+    return fecha === fechaDeHoy() && Boolean(hora) && hora.slice(0, 5) > horaActual();
+}
+
+// "20/11/2026 14:35"; los tickets anteriores a la hora muestran solo la fecha
+function formatoFechaHora(t) {
+    return t.hora ? `${formatoFecha(t.fecha)} ${t.hora.slice(0, 5)}` : formatoFecha(t.fecha);
+}
+
 function formatoPeso(valor) {
     return valor === null ? "—" : valor.toLocaleString("es-AR");
 }
@@ -256,7 +272,7 @@ function renderizarTabla() {
         const fila = document.createElement("tr");
         fila.append(
             crearCelda(t.id),
-            crearCelda(formatoFecha(t.fecha)),
+            crearCelda(formatoFechaHora(t)),
             crearCelda(t.chofer),
             crearCelda(t.patente ?? "—"),
             crearCelda(proveedoresPorId[t.supplier_id] ?? t.supplier_id),
@@ -676,6 +692,7 @@ const modalEditar = document.getElementById("modal-editar-ticket");
 const formEditar = document.getElementById("form-editar");
 const editarTitulo = document.getElementById("editar-titulo");
 const editarFecha = document.getElementById("editar-fecha");
+const editarHora = document.getElementById("editar-hora");
 const editarChofer = document.getElementById("editar-chofer");
 const editarPatente = document.getElementById("editar-patente");
 const editarProveedor = document.getElementById("editar-proveedor");
@@ -727,6 +744,7 @@ function abrirModalEditar(ticket) {
 
     editarFecha.value = ticket.fecha;
     editarFecha.max = fechaDeHoy();
+    editarHora.value = ticket.hora ? ticket.hora.slice(0, 5) : "";
     editarChofer.value = ticket.chofer;
     editarPatente.value = ticket.patente ?? "";
     editarProveedor.value = String(ticket.supplier_id);
@@ -755,6 +773,7 @@ function cerrarModalEditar() {
 function validarEdicion(datos, cerrado) {
     if (datos.fecha === "") return "La fecha es obligatoria";
     if (datos.fecha > fechaDeHoy()) return "La fecha no puede ser posterior a hoy";
+    if (horaFutura(datos.fecha, datos.hora ?? ticketEnEdicion.hora)) return "La hora no puede ser posterior a la actual";
     if (datos.chofer === "") return "El chofer es obligatorio";
     if (!Number.isInteger(datos.peso_tara) || datos.peso_tara <= 0) return "La tara debe ser un entero mayor a 0";
     if (datos.peso_bruto === null) return cerrado ? "El peso bruto es obligatorio en un ticket cerrado" : null;
@@ -771,6 +790,7 @@ formEditar.addEventListener("submit", async (event) => {
     const brutoTexto = editarBruto.value.trim();
     const datos = {
         fecha: editarFecha.value,
+        hora: editarHora.value || null, // vacío: se conserva la que tenía
         chofer: editarChofer.value.trim(),
         patente: editarPatente.value.trim() || null,
         peso_tara: Number(editarTara.value),
@@ -866,19 +886,32 @@ async function cerrarTicketPorId() {
 function prepararCampoFecha() {
     form.fecha.value = fechaDeHoy();
     form.fecha.max = fechaDeHoy();
+    form.hora.value = horaActual();
+    fechaHoraEditada = false;
 }
+
+// Si el panel queda abierto, fecha y hora envejecen: sin tocarlas, al guardar se usa el momento actual
+let fechaHoraEditada = false;
+form.fecha.addEventListener("input", () => { fechaHoraEditada = true; });
+form.hora.addEventListener("input", () => { fechaHoraEditada = true; });
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const brutoTexto = form.peso_bruto.value.trim();
-    const fecha = form.fecha.value || fechaDeHoy(); // vacío: la de hoy
+    const fecha = fechaHoraEditada && form.fecha.value ? form.fecha.value : fechaDeHoy();
     if (fecha > fechaDeHoy()) {
         mostrarMensaje("La fecha no puede ser posterior a hoy", "error");
         return;
     }
+    const hora = fechaHoraEditada && form.hora.value ? form.hora.value : horaActual(); // idem con la hora de entrada
+    if (horaFutura(fecha, hora)) {
+        mostrarMensaje("La hora no puede ser posterior a la actual", "error");
+        return;
+    }
     const datos = {
         fecha, // se manda la fecha local: así no depende de la zona horaria del servidor
+        hora,
         chofer: form.chofer.value.trim(),
         patente: form.patente.value.trim() || null,
         peso_tara: Number(form.peso_tara.value),

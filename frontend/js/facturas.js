@@ -196,7 +196,7 @@ function renderizarDetalle() {
         const fila = document.createElement("tr");
         fila.append(
             crearCelda(t.id),
-            crearCelda(formatoFecha(t.fecha)),
+            crearCelda(t.hora ? `${formatoFecha(t.fecha)} ${t.hora.slice(0, 5)}` : formatoFecha(t.fecha)),
             crearCelda(t.patente ?? "—"),
             crearCelda(t.product_id === null ? "—" : (productosPorId[t.product_id] ?? t.product_id)),
             crearCelda(formatoKilos(t.peso_neto)),

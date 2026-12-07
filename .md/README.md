@@ -163,6 +163,7 @@ Respuesta (201):
   "numero_ticket": null,
   "id": 1,
   "fecha": "2026-11-07",
+  "hora": "08:30:00",
   "estado": "abierto",
   "peso_neto": null
 }
