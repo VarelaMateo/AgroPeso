@@ -6,6 +6,7 @@ from repository.supplier_repository import SupplierRepository
 from repository.ticket_repository import TicketRepository
 from models.ticket_model import EstadoTicket, Ticket
 from models.user_model import Rol
+from utils.hora_local import hoy
 from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketNoEncontradoError
 
 
@@ -112,7 +113,7 @@ class TicketService:
 
     def validar_fecha(self, fecha: date) -> None:
         # Se pueden cargar tickets viejos, pero no con fecha futura
-        if fecha > date.today():
+        if fecha > hoy():
             raise ReglaNegocioError(f"La fecha ({fecha.strftime('%d/%m/%Y')}) no puede ser posterior a hoy")
 
     def validar_pesos (self, peso_tara: int, peso_bruto: int) -> None:

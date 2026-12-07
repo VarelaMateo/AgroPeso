@@ -1250,9 +1250,12 @@ Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enf
 ### Decisiones
 
 - **Columna aparte y no `fecha` → `DATETIME`:** la facturación compara `fecha` con `fecha_desde`/`fecha_hasta` (`DATE`); con un `DATETIME` los tickets del último día después de las 00:00 quedarían afuera.
-- **La hora la manda el panel**, igual que la fecha, para no depender de la zona horaria del servidor (Railway corre en UTC).
+- **La hora la manda el panel**, igual que la fecha. Si no llega (otro cliente de la API), el backend usa la hora de Argentina (`utils/hora_local.py`, UTC−3 fijo) y no la del servidor: Railway corre en UTC y la hora salía 3 horas adelantada. La fecha por defecto y el control de "fecha posterior a hoy" usan el mismo reloj.
+- **Filtros solo por fecha:** desde/hasta, "hoy", el mes y la facturación siguen mirando `fecha`. La hora solo se muestra.
 - Quien haya probado el AGROPESO-035 y no deshizo su `0002` choca con esta `0002`: hay que bajar a `0001` antes de actualizar.
 
 ### Verificación
 
 - `tests/test_endpoints.py`: crear con hora la guarda, editar sin hora la conserva y con hora la cambia.
+- `tests/test_hora_local.py`: la fecha y hora por defecto son las de Argentina aunque el servidor esté en UTC.
+- El backup escribe la columna como `'08:30:00'`; la migración solo agrega una columna nullable, así que al subir no toca los tickets existentes.

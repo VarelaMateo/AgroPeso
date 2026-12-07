@@ -26,7 +26,7 @@
 | `transporte` | texto | No | Por defecto `"Equipo"`, máximo 50 caracteres |
 | `numero_ticket` | entero | No | Único en la base de datos |
 | `fecha` | fecha | No | Por defecto, la fecha de hoy (del servidor). No puede ser posterior a hoy (`400`) |
-| `hora` | hora | No | Hora de entrada, `HH:MM` o `HH:MM:SS`. Por defecto, la hora del servidor (el panel manda la local) |
+| `hora` | hora | No | Hora de entrada, `HH:MM` o `HH:MM:SS`. Por defecto, la hora de Argentina (el panel manda la local) |
 
 *Nota: `TicketResponse` (lo que sale) incluye los mismos campos, más `id`, `estado`, `peso_neto` (calculado) y `facturado` (`false` al crear; no se puede enviar al crear ni al editar).*
 

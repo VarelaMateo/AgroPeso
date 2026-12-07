@@ -7,6 +7,7 @@ from main import app
 from middleware.security import get_current_user
 from models.user_model import Rol, UsuarioActual
 from repository.user_repository import UserRepository
+from utils.hora_local import hoy
 
 client = TestClient(app)
 
@@ -318,13 +319,13 @@ def test_crear_ticket_con_fecha_vieja_responde_201(session, proveedor):
 def test_crear_ticket_sin_fecha_usa_la_de_hoy(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    assert crear_ticket_api(proveedor)["fecha"] == date.today().isoformat()
+    assert crear_ticket_api(proveedor)["fecha"] == hoy().isoformat()
 
 
 def test_crear_ticket_con_fecha_futura_responde_400(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    manana = (date.today() + timedelta(days=1)).isoformat()
+    manana = (hoy() + timedelta(days=1)).isoformat()
     r = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id, "fecha": manana})
     assert r.status_code == 400
     assert "fecha" in r.json()["detail"]

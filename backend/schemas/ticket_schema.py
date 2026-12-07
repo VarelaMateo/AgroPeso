@@ -1,8 +1,9 @@
-from datetime import date, datetime, time
+from datetime import date, time
 from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 from models.ticket_model import EstadoTicket, Ticket
+from utils.hora_local import hoy, hora_actual
 
 """
 Field(gt=0): el número tiene que ser mayor que 0.
@@ -46,9 +47,9 @@ class TicketCreate(TicketBase):
         },
     )
 
-    fecha: date = Field(default_factory=date.today)
-    # El frontend manda la hora local; la del servidor es solo el respaldo
-    hora: time = Field(default_factory=lambda: datetime.now().time().replace(microsecond=0))
+    # El panel manda fecha y hora locales; estas (de Argentina, no del servidor) son el respaldo
+    fecha: date = Field(default_factory=hoy)
+    hora: time = Field(default_factory=hora_actual)
 
 class TicketClose (BaseModel):
     """Lo que el cliente envía para cerrar un ticket abierto (segunda pesada)."""
