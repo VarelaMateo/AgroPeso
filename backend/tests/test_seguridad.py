@@ -111,3 +111,18 @@ def test_peso_mayor_al_tope_de_la_base_responde_422():
     assert r.status_code == 422
     with pytest.raises(ValidationError):
         TicketCreate(chofer="x", peso_tara=1, supplier_id=1, numero_ticket=0)
+
+
+# --- Frontend servido por el backend (AGROPESO-036) ---
+
+def test_la_raiz_lleva_al_login():
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 307
+    assert r.headers["location"] == "/html/login.html"
+
+
+def test_sirve_las_pantallas_sin_tapar_la_api():
+    assert client.get("/html/login.html").status_code == 200
+    assert client.get("/js/auth.js").status_code == 200
+    assert client.get("/tickets/").status_code == 401  # la API sigue respondiendo, no el frontend
+    assert client.get("/../backend/.env").status_code == 404  # fuera de frontend/ no se sirve nada
