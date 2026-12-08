@@ -47,7 +47,8 @@ class TicketService:
 
     def editar_ticket(self, ticket_id: int, chofer: str, patente: Optional[str], peso_tara: int,
                       peso_bruto: Optional[int], supplier_id: int, product_id: Optional[int],
-                      fecha: Optional[date] = None, hora: Optional[time] = None) -> Ticket:
+                      fecha: Optional[date] = None, hora: Optional[time] = None,
+                      numero_ticket: Optional[int] = None) -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
         if fecha is not None:
             self.validar_fecha(fecha)
@@ -80,6 +81,7 @@ class TicketService:
         ticket.supplier_id = supplier_id
         ticket.product_id = product_id
         ticket.estado = estado
+        ticket.numero_ticket = numero_ticket
 
         actualizado = self.repository.update_ticket(ticket)
         if actualizado is None:

@@ -165,7 +165,7 @@ async function cargarProductos() {
 function filaTicketCompleta(t) {
     const fila = document.createElement("tr");
     fila.append(
-        crearCelda(t.id),
+        crearCelda(numeroDeTicket(t)),
         crearCelda(formatoFechaHora(t)),
         crearCelda(t.chofer),
         crearCelda(t.patente ?? "—"),
@@ -181,7 +181,7 @@ function filaTicketCompleta(t) {
 function filaTicketMes(t) {
     const fila = document.createElement("tr");
     fila.append(
-        crearCelda(t.id),
+        crearCelda(numeroDeTicket(t)),
         crearCelda(formatoFechaHora(t)),
         crearCelda(t.patente ?? "—"),
         crearCelda(nombreProducto(t.product_id)),

@@ -155,3 +155,21 @@ if (formLogin) {
         }
     });
 }
+// ---------- Personalización por báscula ----------
+
+// NOMBRE_EMPRESA del servidor: reemplaza "AgroPeso" en el título y en los .marca-nombre
+let NOMBRE_EMPRESA = "AgroPeso";
+fetch(`${API_BASE}/config`)
+    .then((r) => (r.ok ? r.json() : {}))
+    .then(({ nombre_empresa }) => {
+        if (!nombre_empresa) return;
+        NOMBRE_EMPRESA = nombre_empresa;
+        document.title = document.title.replace("AgroPeso", nombre_empresa);
+        document.querySelectorAll(".marca-nombre").forEach((el) => { el.textContent = nombre_empresa; });
+    })
+    .catch(() => { /* sin config se queda "AgroPeso" */ });
+
+// El número propio de la báscula (talonario) si se cargó; si no, el interno
+function numeroDeTicket(t) {
+    return t.numero_ticket ?? t.id;
+}

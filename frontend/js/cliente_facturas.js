@@ -91,7 +91,7 @@ async function renderizar() {
         const facturacion = document.createElement("td");
         facturacion.appendChild(crearCartel(t.facturado));
         fila.append(
-            crearCelda(t.id),
+            crearCelda(numeroDeTicket(t)),
             crearCelda(t.fecha.split("-").reverse().join("/")),
             crearCelda(t.product_id === null ? "—" : (productosPorId[t.product_id] ?? t.product_id)),
             crearCelda(t.patente ?? "—"),
