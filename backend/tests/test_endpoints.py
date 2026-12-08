@@ -307,6 +307,29 @@ def test_editar_con_proveedor_o_producto_inexistente_responde_404(session, prove
     assert "producto" in r.json()["detail"]
 
 
+def test_editar_deja_registro_de_cambios_con_usuario_y_valores_anteriores(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    ticket = crear_ticket_api(proveedor, peso_bruto=48260)
+    assert client.get(f"/tickets/{ticket['id']}/cambios").json() == []
+    r = client.put(f"/tickets/{ticket['id']}", json={
+        **TICKET, "supplier_id": proveedor.id, "fecha": ticket["fecha"], "hora": ticket["hora"],
+        "peso_bruto": 47000, "patente": "AB123CD"})
+    assert r.status_code == 200
+    cambios = client.get(f"/tickets/{ticket['id']}/cambios").json()
+    assert {(c["campo"], c["antes"], c["despues"]) for c in cambios} == {
+        ("peso_bruto", "48260", "47000"), ("patente", None, "AB123CD")}
+    assert {c["usuario"] for c in cambios} == {"admin_test"}
+
+
+def test_cambios_de_ticket_solo_admin_y_404(session):
+    como(UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=1))
+    assert client.get("/tickets/1/cambios").status_code == 403
+    como(ADMIN)
+    usar_sesion(session)
+    assert client.get("/tickets/999999/cambios").status_code == 404
+
+
 # --- Fecha del ticket (base real, se deshace con rollback) ---
 
 def test_crear_ticket_con_fecha_vieja_responde_201(session, proveedor):

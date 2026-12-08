@@ -8,7 +8,8 @@
 | **GET** | `/tickets/resumen` | Totales de los tickets que coinciden con los mismos filtros, calculados en la base | `{cantidad, cerrados, abiertos, neto_cerrado}` (200) |
 | **POST** | `/tickets/` | Registra una nueva pesada. Si se envía sin `peso_bruto` queda abierto. | `TicketResponse` (201) |
 | **PATCH** | `/tickets/{ticket_id}/cerrar`| Registra la segunda pesada y cierra el ticket. | `TicketResponse` (200) |
-| **PUT** | `/tickets/{ticket_id}` | Edita un ticket abierto o cerrado (solo admin), incluido su `numero_ticket`. Recalcula el neto. Número repetido: 409 | `TicketResponse` (200) |
+| **PUT** | `/tickets/{ticket_id}` | Edita un ticket abierto o cerrado (solo admin), incluido su `numero_ticket`. Recalcula el neto. Guarda en `ticket_cambios` quién cambió cada campo y qué valor tenía. Número repetido: 409 | `TicketResponse` (200) |
+| **GET** | `/tickets/{ticket_id}/cambios` | Historial de ediciones del ticket (solo admin), del más nuevo al más viejo. Inexistente: 404 | `list[{fecha_hora, usuario, campo, antes, despues}]` (200) |
 | **GET** | `/config` | Nombre de la báscula (`NOMBRE_EMPRESA`, por defecto `AgroPeso`). Público, sin token | `{nombre_empresa}` (200) |
 
 ---
@@ -84,6 +85,7 @@ Todos los endpoints de `/tickets` requieren enviar el token JWT en el encabezado
 | `POST /tickets/` | Permitido | 403 Forbidden | 401 Unauthorized |
 | `PATCH /tickets/{id}/cerrar` | Permitido | 403 Forbidden | 401 Unauthorized |
 | `PUT /tickets/{id}` | Permitido | 403 Forbidden | 401 Unauthorized |
+| `GET /tickets/{id}/cambios` | Permitido | 403 Forbidden | 401 Unauthorized |
 | `GET /tickets/` | Todos los tickets | Solo los de su `supplier_id` | 401 Unauthorized |
 | `GET /tickets/resumen` | Todos los tickets | Solo los de su `supplier_id` (ignora otro `supplier_id`) | 401 Unauthorized |
 | `GET /tickets/{id}` | Cualquier ticket | Solo si pertenece a su `supplier_id` (si no, 404) | 401 Unauthorized |

@@ -25,7 +25,8 @@ class RepositorioEnMemoria:
     def get_ticket_by_id(self, ticket_id):
         return self.tickets.get(ticket_id)
 
-    def update_ticket(self, ticket):
+    def update_ticket(self, ticket, cambios=()):
+        self.cambios = list(cambios)  # los de la última edición
         self.tickets[ticket.id] = ticket
         return ticket
 
@@ -248,6 +249,15 @@ def test_editar_ticket_cerrado_recalcula_el_neto(service):
     editado = editar(service, cerrado.id, peso_tara=16000, peso_bruto=50000)
     assert editado.estado == EstadoTicket.CERRADO
     assert editado.peso_neto == 34000
+
+
+def test_editar_registra_solo_los_campos_que_cambiaron(service):
+    cerrado = service.registrar_pesada(crear_ticket(15160, 48260))
+    datos = {c: getattr(cerrado, c) for c in ("chofer", "patente", "peso_tara", "supplier_id", "product_id",
+                                               "fecha", "hora", "numero_ticket")}
+    service.editar_ticket(cerrado.id, **datos, peso_bruto=50000, usuario="balancero")
+    [cambio] = service.repository.cambios
+    assert (cambio.usuario, cambio.campo, cambio.antes, cambio.despues) == ("balancero", "peso_bruto", "48260", "50000")
 
 
 @pytest.mark.parametrize("bruto", [15160, 10000])
