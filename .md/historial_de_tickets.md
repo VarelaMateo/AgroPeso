@@ -1321,3 +1321,11 @@ Muchas básculas ya tienen su numeración o su talonario, y todas las pantallas 
 ### Verificación
 
 - `tests/test_endpoints.py`: editar el N° y repetirlo (409), el filtro `numero` (propio vs interno) y `/config` con y sin la variable.
+
+## MejorasVentas-004: registro de cambios en los tickets
+
+**Estado:** abierto.
+
+Hoy se puede editar una pesada sin que quede guardado quién la cambió ni qué valores tenía antes. Si hay una discusión con un productor por un peso, no hay cómo demostrar nada, y para vender es un argumento fuerte.
+
+**Objetivo:** cada edición de un ticket deja un registro con quién la hizo, cuándo y qué valores tenía antes, y se puede consultar.
