@@ -1,6 +1,7 @@
+from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from config.database import get_db
@@ -8,7 +9,7 @@ from models.ticket_model import Ticket, EstadoTicket
 from repository.product_repository import ProductRepository
 from repository.supplier_repository import SupplierRepository
 from repository.ticket_repository import TicketRepository
-from schemas.ticket_schema import TicketClose, TicketCreate, TicketResponse, TicketUpdate
+from schemas.ticket_schema import TicketClose, TicketCreate, TicketResponse, TicketResumen, TicketUpdate
 from services.ticket_service import TicketService
 from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketDuplicadoError, TicketNoEncontradoError
 
@@ -34,10 +35,26 @@ def create_ticket(datos: TicketCreate, db: Session = Depends(get_db), user: Usua
     except TicketDuplicadoError as e:
         raise HTTPException(status_code=409, detail=str(e))
 
+# Filtros comunes del listado y del resumen; los vacíos no filtran
+def filtros_de_tickets(estado: Optional[EstadoTicket] = None, supplier_id: Optional[int] = None,
+                       product_id: Optional[int] = None, facturado: Optional[bool] = None,
+                       desde: Optional[date] = None, hasta: Optional[date] = None,
+                       buscar: Optional[str] = Query(None, max_length=100)) -> dict:
+    return {"estado": estado, "supplier_id": supplier_id, "product_id": product_id, "facturado": facturado,
+            "desde": desde, "hasta": hasta, "buscar": buscar}
+
+# Sin limit trae todo lo que coincide (exportar); las tablas piden de a una página con limit y offset
 @router.get("/", response_model=list[TicketResponse])
-def listar_ticket(estado: Optional[EstadoTicket] = None, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+def listar_ticket(filtros: dict = Depends(filtros_de_tickets), limit: Optional[int] = Query(None, ge=1, le=500),
+                  offset: int = Query(0, ge=0), db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
     service = crear_servicio(db)
-    return service.obtener_todos_los_tickets(user, estado)
+    return service.obtener_todos_los_tickets(user, limit=limit, offset=offset, **filtros)
+
+@router.get("/resumen", response_model=TicketResumen)
+def resumen_tickets(filtros: dict = Depends(filtros_de_tickets), db: Session = Depends(get_db),
+                    user: UsuarioActual = Depends(get_current_user)):
+    service = crear_servicio(db)
+    return service.resumen_de_tickets(user, **filtros)
 
 @router.get("/{ticket_id}", response_model=TicketResponse)
 def obtener_ticket(ticket_id: int, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):

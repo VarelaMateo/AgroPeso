@@ -32,10 +32,12 @@ const filtroDesde = document.getElementById("filtro-desde");
 const filtroHasta = document.getElementById("filtro-hasta");
 const avisoExportar = document.getElementById("aviso-exportar");
 
-let todosLosTickets = [];
+let ticketsDelMes = [];  // para las estadísticas
 let proveedoresPorId = {};
 let productosPorId = {};
-let ticketsVisibles = []; // lo que muestra la tabla: es exactamente lo que se exporta
+let ticketsVisibles = []; // la página que muestra la tabla
+let pagina = 0;
+let ultimoPedido = 0;     // si cambian los filtros rápido, se descartan las respuestas viejas
 
 
 // Utilidades 
@@ -224,11 +226,11 @@ document.addEventListener("keydown", (event) => {
 });
 
 
-// Tabla (filtra en el navegador)
+// Tabla (filtra y pagina el backend)
 
 function leerFiltros() {
     return {
-        texto: buscador.value.trim().toLowerCase(),
+        texto: buscador.value.trim(),
         supplierId: filtroProveedor.value,
         productId: filtroProducto.value,
         desde: filtroDesde.value,
@@ -240,8 +242,15 @@ function hayFiltrosActivos(f) {
     return Object.values(f).some((valor) => valor !== "");
 }
 
-function renderizarTabla() {
+// El buscador mira patente, chofer y nombre del proveedor
+function consultaDeLaTabla(f) {
+    return consultaDeFiltros({ buscar: f.texto, supplier_id: f.supplierId, product_id: f.productId, desde: f.desde, hasta: f.hasta });
+}
+
+async function renderizarTabla() {
     const filtros = leerFiltros();
+    const pedido = ++ultimoPedido;
+    mostrarPaginador(0, 0);
 
     if (rangoInvalido(filtros.desde, filtros.hasta)) {
         tituloTabla.textContent = "Resultado de los filtros";
@@ -250,16 +259,31 @@ function renderizarTabla() {
         return;
     }
 
-    if (!hayFiltrosActivos(filtros)) {
-        tituloTabla.textContent = "Lista de tickets abiertos de hoy";
-        const hoy = fechaDeHoy();
-        ticketsVisibles = todosLosTickets.filter((t) => t.estado === "abierto" && t.fecha === hoy);
-    } else {
-        // Con filtros se miran todos los tickets, abiertos y cerrados
-        ticketsVisibles = todosLosTickets.filter((t) =>
-            coincideConFiltros(t, filtros, [proveedoresPorId[t.supplier_id]]));
-        const n = ticketsVisibles.length;
-        tituloTabla.textContent = `Resultado de los filtros (${n} ${n === 1 ? "ticket" : "tickets"})`;
+    try {
+        if (!hayFiltrosActivos(filtros)) {
+            const hoy = fechaDeHoy();
+            const lista = await pedirJSON(API_TICKETS + consultaDeFiltros({ estado: "abierto", desde: hoy, hasta: hoy }));
+            if (pedido !== ultimoPedido) return;
+            ticketsVisibles = lista;
+            tituloTabla.textContent = "Lista de tickets abiertos de hoy";
+        } else {
+            // Con filtros se miran todos los tickets, abiertos y cerrados
+            const consulta = consultaDeLaTabla(filtros);
+            const [lista, resumen] = await Promise.all([
+                pedirJSON(`${API_TICKETS}${consulta}&limit=${POR_PAGINA}&offset=${pagina * POR_PAGINA}`),
+                pedirJSON(`${API_TICKETS}resumen${consulta}`),
+            ]);
+            if (pedido !== ultimoPedido) return;
+            ticketsVisibles = lista;
+            const n = resumen.cantidad;
+            tituloTabla.textContent = `Resultado de los filtros (${n} ${n === 1 ? "ticket" : "tickets"})`;
+            mostrarPaginador(pagina, n);
+        }
+    } catch (error) {
+        console.error("Error al cargar los tickets: ", error);
+        ticketsVisibles = [];
+        mostrarFilaUnica("No se pudo cargar la lista");
+        return;
     }
 
     const tickets = ticketsVisibles;
@@ -292,7 +316,7 @@ function renderizarTabla() {
 // Estadísticas del mes (se calculan con la misma lista que ya trae la API)
 function renderizarEstadisticas() {
     const mes = fechaDeHoy().slice(0, 7); // "YYYY-MM"
-    const delMes = todosLosTickets.filter((t) => t.fecha.slice(0, 7) === mes);
+    const delMes = ticketsDelMes;
 
     statTicketsMes.textContent = `${delMes.length} ${delMes.length === 1 ? "ticket" : "tickets"}`;
 
@@ -329,23 +353,33 @@ function renderizarEstadisticas() {
     listaTopProveedores.replaceChildren(...filas);
 }
 
+// Recarga las estadísticas (solo trae el mes actual) y la tabla
 async function cargarTickets() {
     try {
-        const respuesta = await fetchConToken(API_TICKETS);
-        if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
-        todosLosTickets = await  respuesta.json();
+        ticketsDelMes = await pedirJSON(API_TICKETS + consultaDeFiltros({ desde: `${fechaDeHoy().slice(0, 7)}-01` }));
         renderizarEstadisticas();
-        renderizarTabla();
     } catch(error) {
-        console.error("Error al cargar los tickets: ", error);
-        mostrarFilaUnica("No se pudo cargar la lista");
+        console.error("Error al cargar las estadísticas: ", error);
     }
+    await renderizarTabla();
 }
 
-buscador.addEventListener("input", renderizarTabla);
-for (const filtro of [filtroProveedor, filtroProducto, filtroDesde, filtroHasta]) {
-    filtro.addEventListener("change", renderizarTabla);
+// Al cambiar un filtro se vuelve a la primera página; el buscador espera a que se deje de escribir
+function alCambiarFiltros() {
+    pagina = 0;
+    renderizarTabla();
 }
+
+let esperaBuscador = null;
+buscador.addEventListener("input", () => {
+    clearTimeout(esperaBuscador);
+    esperaBuscador = setTimeout(alCambiarFiltros, 300);
+});
+for (const filtro of [filtroProveedor, filtroProducto, filtroDesde, filtroHasta]) {
+    filtro.addEventListener("change", alCambiarFiltros);
+}
+document.getElementById("paginador-anterior").addEventListener("click", () => { pagina--; renderizarTabla(); });
+document.getElementById("paginador-siguiente").addEventListener("click", () => { pagina++; renderizarTabla(); });
 
 document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
     buscador.value = "";
@@ -353,21 +387,31 @@ document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
     filtroProducto.value = "";
     filtroDesde.value = "";
     filtroHasta.value = "";
-    renderizarTabla();
+    alCambiarFiltros();
 });
 
-// Exportar: descarga exactamente las filas de la tabla
-function exportarExcel() {
-    if (ticketsVisibles.length === 0) {
+// Exportar: sin filtros, la lista de hoy; con filtros, todos los que coinciden (no solo la página visible)
+async function exportarExcel() {
+    const f = leerFiltros();
+    let tickets = ticketsVisibles;
+    if (hayFiltrosActivos(f) && !rangoInvalido(f.desde, f.hasta)) {
+        try {
+            tickets = await pedirJSON(API_TICKETS + consultaDeLaTabla(f));
+        } catch (error) {
+            console.error("Error al exportar: ", error);
+            mostrarAvisoInline(avisoExportar, "No se pudieron traer los tickets para exportar");
+            return;
+        }
+    }
+    if (tickets.length === 0) {
         mostrarAvisoInline(avisoExportar, "No hay tickets para exportar con los filtros seleccionados");
         return;
     }
-    const f = leerFiltros();
     const partes = ["AgroPeso", f.supplierId === "" ? "General" : proveedoresPorId[f.supplierId]];
     if (f.productId !== "") partes.push(productosPorId[f.productId]);
 
     const contenido = generarCSV(
-        ticketsVisibles,
+        tickets,
         (t) => proveedoresPorId[t.supplier_id] ?? t.supplier_id,
         (t) => nombreProducto(t.product_id),
     );

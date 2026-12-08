@@ -61,3 +61,20 @@ def test_get_all_tickets_filtra_por_estado(session, proveedor):
     assert abierto.id in ids_abiertos and cerrado.id not in ids_abiertos
     assert cerrado.id in ids_cerrados and abierto.id not in ids_cerrados
     assert abierto.id in ids_todos and cerrado.id in ids_todos
+
+def test_filtros_paginacion_y_resumen(session, proveedor):
+    repo = TicketRepository(session)
+    viejo = Ticket(date(2020, 1, 15), "Chofer Viejo", "AAA111", 10000, 30000, proveedor.id, estado=EstadoTicket.CERRADO)
+    viejo = repo.create_ticket(viejo)
+    otro = repo.create_ticket(Ticket(date(2020, 1, 20), "Otro Chofer", "BBB222", 10000, None, proveedor.id))
+    filtros = {"supplier_id": proveedor.id, "desde": date(2020, 1, 1), "hasta": date(2020, 1, 31)}
+
+    # más nuevo primero, de a una página
+    assert [t.id for t in repo.get_all_tickets(limit=1, **filtros)] == [otro.id]
+    assert [t.id for t in repo.get_all_tickets(limit=1, offset=1, **filtros)] == [viejo.id]
+    assert [t.id for t in repo.get_all_tickets(buscar="aaa1", **filtros)] == [viejo.id]
+    assert [t.id for t in repo.get_all_tickets(buscar="de prueba", **filtros)] == [otro.id, viejo.id]  # nombre del proveedor
+    assert repo.get_all_tickets(facturado=True, **filtros) == []
+
+    assert repo.resumen(**filtros) == {"cantidad": 2, "cerrados": 1, "abiertos": 1, "neto_cerrado": 20000}
+    assert repo.resumen(estado=EstadoTicket.ABIERTO, **filtros)["neto_cerrado"] == 0
