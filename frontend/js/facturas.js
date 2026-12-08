@@ -197,7 +197,7 @@ function renderizarDetalle() {
         if (t.estado === "abierto") estado.append(crearCartel("Abierto", "cartel-neutro"));
         const fila = document.createElement("tr");
         fila.append(
-            crearCelda(t.id),
+            crearCelda(numeroDeTicket(t)),
             crearCelda(t.hora ? `${formatoFecha(t.fecha)} ${t.hora.slice(0, 5)}` : formatoFecha(t.fecha)),
             crearCelda(t.patente ?? "—"),
             crearCelda(t.product_id === null ? "—" : (productosPorId[t.product_id] ?? t.product_id)),

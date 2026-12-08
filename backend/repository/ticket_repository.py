@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Optional
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from models.suppliers import Supplier
@@ -32,7 +32,11 @@ class TicketRepository:
     # Todos los filtros son opcionales y se combinan con AND (None o "" no filtra)
     def _filtrar(self, consulta, estado: Optional[EstadoTicket] = None, supplier_id=None, product_id=None,
                  facturado: Optional[bool] = None, desde: Optional[date] = None, hasta: Optional[date] = None,
-                 buscar: Optional[str] = None):
+                 buscar: Optional[str] = None, numero: Optional[int] = None):
+        if numero is not None:
+            # El número que ve el usuario: el propio de la báscula, o el interno si no tiene
+            consulta = consulta.where(or_(TicketDB.numero_ticket == numero,
+                                          and_(TicketDB.numero_ticket.is_(None), TicketDB.id == numero)))
         if estado is not None:
             consulta = consulta.where(TicketDB.estado == estado.value)
         if supplier_id is not None:
@@ -90,7 +94,11 @@ class TicketRepository:
         ticket_db.facturado = ticket.facturado
         ticket_db.factura_id = ticket.factura_id
 
-        self.session.commit()
+        try:
+            self.session.commit()
+        except IntegrityError:
+            self.session.rollback()
+            raise TicketDuplicadoError(f"Ya existe un ticket con el número {ticket.numero_ticket}")
         self.session.refresh(ticket_db)
         return self._to_entity(ticket_db)
 

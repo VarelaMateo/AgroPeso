@@ -100,6 +100,7 @@ class TicketUpdate(BaseModel):
     product_id: Optional[int] = Field(default=None, gt=0)
     fecha: Optional[date] = None  # None: se conserva la fecha que tenía el ticket
     hora: Optional[time] = None  # None: se conserva la hora que tenía el ticket
+    numero_ticket: Optional[int] = Field(default=None, gt=0, le=MAX_INT)  # numeración propia de la báscula
 
 
 class TicketResumen(BaseModel):

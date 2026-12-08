@@ -1304,4 +1304,20 @@ Primer ticket de la línea **MejorasVentas** (ramas `dev-MejorasVentasXXX`), enf
 - `tests/test_repository.py`: filtros combinados, orden y páginas, búsqueda por patente y por nombre de proveedor, y el resumen.
 - `tests/test_endpoints.py`: un cliente que pide otro `supplier_id` solo recibe lo suyo en la lista y en el resumen; `limit`/`offset` fuera de rango dan 422.
 - Probado en el navegador con páginas de 5: paginación, búsqueda, exportación y las cuatro pantallas.
+## MejorasVentas-003: número de ticket propio y nombre de la báscula
 
+Muchas básculas ya tienen su numeración o su talonario, y todas las pantallas decían "AgroPeso".
+
+- **N° de ticket propio:** *Nuevo ticket* y *Editar ticket* tienen el campo opcional *N° de ticket* (`numero_ticket`, ya existía en la base). Las tablas, el CSV y los mensajes muestran ese número, o el interno si no se cargó. Repetido responde 409 también al editar.
+- **Cerrar ticket por N°:** el botón central pide el número que se ve en la tabla; `GET /tickets/?numero=N` busca por el propio o, si el ticket no tiene, por el interno.
+- **`NOMBRE_EMPRESA`:** variable de entorno (por defecto `AgroPeso`), servida en `GET /config` sin login. Reemplaza "AgroPeso" en el encabezado de cada pantalla, el título de las pestañas, el login y el nombre del CSV exportado.
+
+### Decisiones
+
+- Sin migraciones: `numero_ticket` ya tenía su columna con `UNIQUE`.
+- Editar reemplaza todos los campos: dejar vacío el N° lo borra y vuelve a mostrarse el interno.
+- No hay ticket impreso todavía: el nombre queda listo para usarlo cuando se agregue.
+
+### Verificación
+
+- `tests/test_endpoints.py`: editar el N° y repetirlo (409), el filtro `numero` (propio vs interno) y `/config` con y sin la variable.

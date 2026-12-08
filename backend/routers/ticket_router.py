@@ -39,9 +39,10 @@ def create_ticket(datos: TicketCreate, db: Session = Depends(get_db), user: Usua
 def filtros_de_tickets(estado: Optional[EstadoTicket] = None, supplier_id: Optional[int] = None,
                        product_id: Optional[int] = None, facturado: Optional[bool] = None,
                        desde: Optional[date] = None, hasta: Optional[date] = None,
-                       buscar: Optional[str] = Query(None, max_length=100)) -> dict:
+                       buscar: Optional[str] = Query(None, max_length=100),
+                       numero: Optional[int] = Query(None, ge=1)) -> dict:
     return {"estado": estado, "supplier_id": supplier_id, "product_id": product_id, "facturado": facturado,
-            "desde": desde, "hasta": hasta, "buscar": buscar}
+            "desde": desde, "hasta": hasta, "buscar": buscar, "numero": numero}
 
 # Sin limit trae todo lo que coincide (exportar); las tablas piden de a una página con limit y offset
 @router.get("/", response_model=list[TicketResponse])
@@ -88,3 +89,5 @@ def editar_ticket(ticket_id: int, datos: TicketUpdate, db: Session = Depends(get
         raise HTTPException(status_code=404, detail=str(e))
     except ReglaNegocioError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except TicketDuplicadoError as e:
+        raise HTTPException(status_code=409, detail=str(e))

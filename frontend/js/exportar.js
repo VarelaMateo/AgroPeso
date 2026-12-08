@@ -59,7 +59,7 @@ function generarCSV(tickets, nombreProveedor, nombreProducto) {
 
     for (const t of tickets) {
         filas.push([
-            celdaNumero(t.id),
+            celdaNumero(numeroDeTicket(t)),
             celdaTexto(t.fecha.split("-").reverse().join("/") + (t.hora ? ` ${t.hora.slice(0, 5)}` : "")),
             celdaTexto(t.estado === "cerrado" ? "Cerrado" : "Abierto"),
             celdaTexto(nombreProveedor(t)),
@@ -97,7 +97,7 @@ function textoParaArchivo(texto) {
     return String(texto).trim().replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, "_");
 }
 
-// Ej: ["AgroPeso", "Berg"] + 2026-11-01 / 2026-11-20 -> AgroPeso_Berg_2026-11-01_a_2026-11-20.csv
+// Ej: [NOMBRE_EMPRESA, "Berg"] + 2026-11-01 / 2026-11-20 -> AgroPeso_Berg_2026-11-01_a_2026-11-20.csv
 function nombreDeArchivo(partes, desde, hasta, hoy) {
     let fechas;
     if (desde && hasta) fechas = `${desde}_a_${hasta}`;

@@ -78,6 +78,7 @@
   <!-- Barra superior -->
   <header class="barra-superior">
     <div>
+      <b class="marca-nombre w3-text-light-green">AgroPeso</b><br>
       <span class="w3-small w3-text-grey">Hola</span><br>
       <b id="nombre-usuario" style="text-transform: capitalize;"></b>
     </div>
@@ -148,6 +149,12 @@
           </p>
         </div>
 
+        <p>
+          <label for="numero_ticket" class="w3-text-grey">N° de ticket (opcional)</label>
+          <input class="w3-input w3-border w3-border-black w3-round-xxlarge w3-white w3-padding"
+                 type="number" id="numero_ticket" name="numero_ticket" min="1" max="2147483647" step="1"
+                 placeholder="Vacío: se usa el número interno">
+        </p>
         <p>
           <label for="chofer" class="w3-text-grey">Chofer</label>
           <input class="w3-input w3-border w3-border-black w3-round-xxlarge w3-white w3-padding"
@@ -366,6 +373,10 @@
         <p>
           <label for="editar-hora" class="w3-text-grey">Hora de entrada</label>
           <input id="editar-hora" type="time" class="w3-input w3-border w3-round">
+        </p>
+        <p>
+          <label for="editar-numero" class="w3-text-grey">N° de ticket (opcional)</label>
+          <input id="editar-numero" type="number" min="1" max="2147483647" step="1" class="w3-input w3-border w3-round">
         </p>
         <p>
           <label for="editar-chofer" class="w3-text-grey">Chofer</label>

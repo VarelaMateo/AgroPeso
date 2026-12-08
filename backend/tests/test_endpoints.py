@@ -370,6 +370,35 @@ def test_numero_de_ticket_repetido_responde_409(session, proveedor):
     assert "987654321" in r.json()["detail"]
 
 
+def test_editar_numero_de_ticket_y_repetido_responde_409(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id, "numero_ticket": 555})
+    otro = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id}).json()
+    edicion = {**TICKET, "supplier_id": proveedor.id}
+    r = client.put(f"/tickets/{otro['id']}", json={**edicion, "numero_ticket": 556})
+    assert r.status_code == 200 and r.json()["numero_ticket"] == 556
+    assert client.put(f"/tickets/{otro['id']}", json={**edicion, "numero_ticket": 555}).status_code == 409
+
+
+def test_filtro_numero_usa_el_propio_o_el_interno(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    propio = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id, "numero_ticket": 777777}).json()
+    sin_numero = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id}).json()
+    assert [t["id"] for t in client.get("/tickets/?numero=777777").json()] == [propio["id"]]
+    assert sin_numero["id"] in [t["id"] for t in client.get(f"/tickets/?numero={sin_numero['id']}").json()]
+    assert propio["id"] not in [t["id"] for t in client.get(f"/tickets/?numero={propio['id']}").json()]
+
+
+def test_nombre_empresa_es_publico(monkeypatch):
+    app.dependency_overrides.clear()
+    monkeypatch.setenv("NOMBRE_EMPRESA", "Báscula Berg")
+    assert client.get("/config").json() == {"nombre_empresa": "Báscula Berg"}
+    monkeypatch.delenv("NOMBRE_EMPRESA")
+    assert client.get("/config").json() == {"nombre_empresa": "AgroPeso"}
+
+
 def test_dar_de_baja_corta_la_sesion_abierta(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
