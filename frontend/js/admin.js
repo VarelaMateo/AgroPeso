@@ -32,10 +32,12 @@ const filtroDesde = document.getElementById("filtro-desde");
 const filtroHasta = document.getElementById("filtro-hasta");
 const avisoExportar = document.getElementById("aviso-exportar");
 
-let todosLosTickets = [];
+let ticketsDelMes = [];  // para las estadísticas
 let proveedoresPorId = {};
 let productosPorId = {};
-let ticketsVisibles = []; // lo que muestra la tabla: es exactamente lo que se exporta
+let ticketsVisibles = []; // la página que muestra la tabla
+let pagina = 0;
+let ultimoPedido = 0;     // si cambian los filtros rápido, se descartan las respuestas viejas
 
 
 // Utilidades 
@@ -125,7 +127,7 @@ function crearCeldaAcciones(ticket) {
     const celda = document.createElement("td");
     celda.style.whiteSpace = "nowrap";
     if (ticket.estado === "abierto") {
-        celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id)));
+        celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id, numeroDeTicket(ticket))));
     }
     celda.appendChild(crearBotonAccion("Editar", "w3-light-grey", () => abrirModalEditar(ticket)));
 
@@ -224,11 +226,11 @@ document.addEventListener("keydown", (event) => {
 });
 
 
-// Tabla (filtra en el navegador)
+// Tabla (filtra y pagina el backend)
 
 function leerFiltros() {
     return {
-        texto: buscador.value.trim().toLowerCase(),
+        texto: buscador.value.trim(),
         supplierId: filtroProveedor.value,
         productId: filtroProducto.value,
         desde: filtroDesde.value,
@@ -240,8 +242,15 @@ function hayFiltrosActivos(f) {
     return Object.values(f).some((valor) => valor !== "");
 }
 
-function renderizarTabla() {
+// El buscador mira patente, chofer y nombre del proveedor
+function consultaDeLaTabla(f) {
+    return consultaDeFiltros({ buscar: f.texto, supplier_id: f.supplierId, product_id: f.productId, desde: f.desde, hasta: f.hasta });
+}
+
+async function renderizarTabla() {
     const filtros = leerFiltros();
+    const pedido = ++ultimoPedido;
+    mostrarPaginador(0, 0);
 
     if (rangoInvalido(filtros.desde, filtros.hasta)) {
         tituloTabla.textContent = "Resultado de los filtros";
@@ -250,16 +259,31 @@ function renderizarTabla() {
         return;
     }
 
-    if (!hayFiltrosActivos(filtros)) {
-        tituloTabla.textContent = "Lista de tickets abiertos de hoy";
-        const hoy = fechaDeHoy();
-        ticketsVisibles = todosLosTickets.filter((t) => t.estado === "abierto" && t.fecha === hoy);
-    } else {
-        // Con filtros se miran todos los tickets, abiertos y cerrados
-        ticketsVisibles = todosLosTickets.filter((t) =>
-            coincideConFiltros(t, filtros, [proveedoresPorId[t.supplier_id]]));
-        const n = ticketsVisibles.length;
-        tituloTabla.textContent = `Resultado de los filtros (${n} ${n === 1 ? "ticket" : "tickets"})`;
+    try {
+        if (!hayFiltrosActivos(filtros)) {
+            const hoy = fechaDeHoy();
+            const lista = await pedirJSON(API_TICKETS + consultaDeFiltros({ estado: "abierto", desde: hoy, hasta: hoy }));
+            if (pedido !== ultimoPedido) return;
+            ticketsVisibles = lista;
+            tituloTabla.textContent = "Lista de tickets abiertos de hoy";
+        } else {
+            // Con filtros se miran todos los tickets, abiertos y cerrados
+            const consulta = consultaDeLaTabla(filtros);
+            const [lista, resumen] = await Promise.all([
+                pedirJSON(`${API_TICKETS}${consulta}&limit=${POR_PAGINA}&offset=${pagina * POR_PAGINA}`),
+                pedirJSON(`${API_TICKETS}resumen${consulta}`),
+            ]);
+            if (pedido !== ultimoPedido) return;
+            ticketsVisibles = lista;
+            const n = resumen.cantidad;
+            tituloTabla.textContent = `Resultado de los filtros (${n} ${n === 1 ? "ticket" : "tickets"})`;
+            mostrarPaginador(pagina, n);
+        }
+    } catch (error) {
+        console.error("Error al cargar los tickets: ", error);
+        ticketsVisibles = [];
+        mostrarFilaUnica("No se pudo cargar la lista");
+        return;
     }
 
     const tickets = ticketsVisibles;
@@ -272,7 +296,7 @@ function renderizarTabla() {
     const filas = tickets.map((t) => {
         const fila = document.createElement("tr");
         fila.append(
-            crearCelda(t.id),
+            crearCelda(numeroDeTicket(t)),
             crearCelda(formatoFechaHora(t)),
             crearCelda(t.chofer),
             crearCelda(t.patente ?? "—"),
@@ -292,7 +316,7 @@ function renderizarTabla() {
 // Estadísticas del mes (se calculan con la misma lista que ya trae la API)
 function renderizarEstadisticas() {
     const mes = fechaDeHoy().slice(0, 7); // "YYYY-MM"
-    const delMes = todosLosTickets.filter((t) => t.fecha.slice(0, 7) === mes);
+    const delMes = ticketsDelMes;
 
     statTicketsMes.textContent = `${delMes.length} ${delMes.length === 1 ? "ticket" : "tickets"}`;
 
@@ -329,23 +353,33 @@ function renderizarEstadisticas() {
     listaTopProveedores.replaceChildren(...filas);
 }
 
+// Recarga las estadísticas (solo trae el mes actual) y la tabla
 async function cargarTickets() {
     try {
-        const respuesta = await fetchConToken(API_TICKETS);
-        if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
-        todosLosTickets = await  respuesta.json();
+        ticketsDelMes = await pedirJSON(API_TICKETS + consultaDeFiltros({ desde: `${fechaDeHoy().slice(0, 7)}-01` }));
         renderizarEstadisticas();
-        renderizarTabla();
     } catch(error) {
-        console.error("Error al cargar los tickets: ", error);
-        mostrarFilaUnica("No se pudo cargar la lista");
+        console.error("Error al cargar las estadísticas: ", error);
     }
+    await renderizarTabla();
 }
 
-buscador.addEventListener("input", renderizarTabla);
-for (const filtro of [filtroProveedor, filtroProducto, filtroDesde, filtroHasta]) {
-    filtro.addEventListener("change", renderizarTabla);
+// Al cambiar un filtro se vuelve a la primera página; el buscador espera a que se deje de escribir
+function alCambiarFiltros() {
+    pagina = 0;
+    renderizarTabla();
 }
+
+let esperaBuscador = null;
+buscador.addEventListener("input", () => {
+    clearTimeout(esperaBuscador);
+    esperaBuscador = setTimeout(alCambiarFiltros, 300);
+});
+for (const filtro of [filtroProveedor, filtroProducto, filtroDesde, filtroHasta]) {
+    filtro.addEventListener("change", alCambiarFiltros);
+}
+document.getElementById("paginador-anterior").addEventListener("click", () => { pagina--; renderizarTabla(); });
+document.getElementById("paginador-siguiente").addEventListener("click", () => { pagina++; renderizarTabla(); });
 
 document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
     buscador.value = "";
@@ -353,21 +387,31 @@ document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
     filtroProducto.value = "";
     filtroDesde.value = "";
     filtroHasta.value = "";
-    renderizarTabla();
+    alCambiarFiltros();
 });
 
-// Exportar: descarga exactamente las filas de la tabla
-function exportarExcel() {
-    if (ticketsVisibles.length === 0) {
+// Exportar: sin filtros, la lista de hoy; con filtros, todos los que coinciden (no solo la página visible)
+async function exportarExcel() {
+    const f = leerFiltros();
+    let tickets = ticketsVisibles;
+    if (hayFiltrosActivos(f) && !rangoInvalido(f.desde, f.hasta)) {
+        try {
+            tickets = await pedirJSON(API_TICKETS + consultaDeLaTabla(f));
+        } catch (error) {
+            console.error("Error al exportar: ", error);
+            mostrarAvisoInline(avisoExportar, "No se pudieron traer los tickets para exportar");
+            return;
+        }
+    }
+    if (tickets.length === 0) {
         mostrarAvisoInline(avisoExportar, "No hay tickets para exportar con los filtros seleccionados");
         return;
     }
-    const f = leerFiltros();
-    const partes = ["AgroPeso", f.supplierId === "" ? "General" : proveedoresPorId[f.supplierId]];
+    const partes = [NOMBRE_EMPRESA, f.supplierId === "" ? "General" : proveedoresPorId[f.supplierId]];
     if (f.productId !== "") partes.push(productosPorId[f.productId]);
 
     const contenido = generarCSV(
-        ticketsVisibles,
+        tickets,
         (t) => proveedoresPorId[t.supplier_id] ?? t.supplier_id,
         (t) => nombreProducto(t.product_id),
     );
@@ -778,6 +822,7 @@ const editarTitulo = document.getElementById("editar-titulo");
 const editarFecha = document.getElementById("editar-fecha");
 const editarHora = document.getElementById("editar-hora");
 const editarChofer = document.getElementById("editar-chofer");
+const editarNumero = document.getElementById("editar-numero");
 const editarPatente = document.getElementById("editar-patente");
 const editarProveedor = document.getElementById("editar-proveedor");
 const editarProducto = document.getElementById("editar-producto");
@@ -820,7 +865,7 @@ function abrirModalEditar(ticket) {
     ticketEnEdicion = ticket;
     const cerrado = ticket.estado === "cerrado";
     editarError.style.display = "none";
-    editarTitulo.textContent = `Editar ticket ${ticket.id} (${ticket.estado})`;
+    editarTitulo.textContent = `Editar ticket ${numeroDeTicket(ticket)} (${ticket.estado})`;
 
     editarProveedor.replaceChildren(...opcionesOrdenadas(proveedoresPorId));
     const sinProducto = crearOpcion("", "Sin producto");
@@ -830,6 +875,7 @@ function abrirModalEditar(ticket) {
     editarFecha.max = fechaDeHoy();
     editarHora.value = ticket.hora ? ticket.hora.slice(0, 5) : "";
     editarChofer.value = ticket.chofer;
+    editarNumero.value = ticket.numero_ticket ?? "";
     editarPatente.value = ticket.patente ?? "";
     editarProveedor.value = String(ticket.supplier_id);
     editarProducto.value = ticket.product_id === null ? "" : String(ticket.product_id);
@@ -859,6 +905,7 @@ function validarEdicion(datos, cerrado) {
     if (datos.fecha > fechaDeHoy()) return "La fecha no puede ser posterior a hoy";
     if (horaFutura(datos.fecha, datos.hora ?? ticketEnEdicion.hora)) return "La hora no puede ser posterior a la actual";
     if (datos.chofer === "") return "El chofer es obligatorio";
+    if (datos.numero_ticket !== null && !(Number.isInteger(datos.numero_ticket) && datos.numero_ticket > 0)) return "El N° de ticket debe ser un entero mayor a 0";
     if (!Number.isInteger(datos.peso_tara) || datos.peso_tara <= 0) return "La tara debe ser un entero mayor a 0";
     if (datos.peso_bruto === null) return cerrado ? "El peso bruto es obligatorio en un ticket cerrado" : null;
     if (!Number.isInteger(datos.peso_bruto) || datos.peso_bruto <= 0) return "El peso bruto debe ser un entero mayor a 0";
@@ -881,6 +928,7 @@ formEditar.addEventListener("submit", async (event) => {
         peso_bruto: brutoTexto === "" ? null : Number(brutoTexto),
         supplier_id: Number(editarProveedor.value),
         product_id: editarProducto.value === "" ? null : Number(editarProducto.value),
+        numero_ticket: editarNumero.value.trim() === "" ? null : Number(editarNumero.value),
     };
 
     const error = validarEdicion(datos, ticketEnEdicion.estado === "cerrado");
@@ -903,7 +951,7 @@ formEditar.addEventListener("submit", async (event) => {
             return;
         }
         cerrarModalEditar();
-        mostrarMensaje(`Ticket ${id} actualizado`, "ok");
+        mostrarMensaje(`Ticket ${numeroDeTicket(ticketEnEdicion ?? { id })} actualizado`, "ok");
         await cargarTickets(); // la API es la fuente de verdad
     } catch (error) {
         console.error("Error al editar el ticket:", error);
@@ -922,9 +970,9 @@ modalEditar.addEventListener("click", (event) => {
 
 // Cerrar ticket
 
-async function cerrarTicket(id) {
+async function cerrarTicket(id, numero = id) {
      const entrada = await pedirDato({
-        titulo: `Cerrar ticket ${id}`,
+        titulo: `Cerrar ticket ${numero}`,
         texto: "Ingresá el peso bruto (kg)",
         tipo: "number",
         placeholder: "Ej: 48260",
@@ -950,18 +998,29 @@ async function cerrarTicket(id) {
         await avisar("No se pudo conectar con el servidor.", "Error");
     }
 }
-// Botón central: pide el ID del ticket y reutiliza cerrarTicket
+// Botón central: pide el N° que se ve en la tabla, busca el ticket abierto y reutiliza cerrarTicket
 async function cerrarTicketPorId() {
     const entrada = await pedirDato({
         titulo: "Cerrar ticket",
-        texto: "ID del ticket a cerrar",
+        texto: "N° del ticket a cerrar",
         tipo: "number",
         placeholder: "Ej: 12",
         textoAceptar: "Continuar",
         validar: validarEnteroPositivo,
     });
     if (entrada === null) return;
-    cerrarTicket(Number(entrada));
+    const numero = Number(entrada);
+    let abiertos;
+    try {
+        abiertos = await pedirJSON(`${API_TICKETS}?numero=${numero}&estado=abierto&limit=2`);
+    } catch (error) {
+        console.error("Error al buscar el ticket:", error);
+        await avisar("No se pudo conectar con el servidor.", "Error");
+        return;
+    }
+    if (abiertos.length === 0) return avisar(`No hay un ticket abierto con el N° ${numero}`, "Error");
+    if (abiertos.length > 1) return avisar(`Hay más de un ticket abierto con el N° ${numero}: cerralo desde la tabla`, "Error");
+    cerrarTicket(abiertos[0].id, numero);
 }
 
 // ---------- Formulario Nuevo ticket ----------
@@ -1002,6 +1061,7 @@ form.addEventListener("submit", async (event) => {
         peso_bruto: brutoTexto === "" ? null : Number(brutoTexto),
         supplier_id: Number(form.supplier_id.value),
         product_id: form.product_id.value === "" ? null : Number(form.product_id.value),
+        numero_ticket: form.numero_ticket.value.trim() === "" ? null : Number(form.numero_ticket.value),
     };
 
     botonSubmit.disabled = true;
@@ -1016,7 +1076,7 @@ form.addEventListener("submit", async (event) => {
         try { cuerpo = await respuesta.json(); } catch (_) { /* no era JSON */ }
 
         if (respuesta.ok) {
-            mostrarMensaje(`Pesada registrada. ID: ${cuerpo.id}`, "ok");
+            mostrarMensaje(`Pesada registrada. N° ${numeroDeTicket(cuerpo)}`, "ok");
             form.reset();
             prepararCampoFecha();
             await cargarTickets();

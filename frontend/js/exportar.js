@@ -1,4 +1,4 @@
-// exportar.js: filtros combinables y exportación a CSV (Excel), compartido por admin y cliente.
+// exportar.js: filtros, paginación y exportación a CSV (Excel), compartido por admin y las páginas del cliente.
 
 const COLUMNAS_CSV = [
     "N° Ticket", "Fecha y Hora", "Estado", "Proveedor", "Producto",
@@ -12,18 +12,28 @@ function rangoInvalido(desde, hasta) {
     return desde !== "" && hasta !== "" && desde > hasta;
 }
 
-// Todos los filtros se combinan con AND. Un filtro vacío ("") no filtra.
-// textosExtra: otros textos donde buscar además de patente y chofer (ej: nombre del proveedor)
-function coincideConFiltros(t, { texto = "", supplierId = "", productId = "", desde = "", hasta = "" }, textosExtra = []) {
-    if (supplierId !== "" && String(t.supplier_id) !== supplierId) return false;
-    if (productId !== "" && String(t.product_id) !== productId) return false;
-    if (desde !== "" && t.fecha < desde) return false;
-    if (hasta !== "" && t.fecha > hasta) return false;
-    if (texto !== "") {
-        const campos = [t.patente, t.chofer, ...textosExtra].map((c) => (c ?? "").toLowerCase());
-        if (!campos.some((c) => c.includes(texto))) return false;
-    }
-    return true;
+// ---------- Pedidos a la API (el filtrado y la paginación los hace el backend) ----------
+
+const POR_PAGINA = 50;
+
+async function pedirJSON(url) {
+    const respuesta = await fetchConToken(url);
+    if (!respuesta.ok) throw new Error(`Error ${respuesta.status} en ${url}`);
+    return respuesta.json();
+}
+
+// "?supplier_id=3&desde=2026-11-01" con los filtros que tienen valor ("" o null no filtran)
+function consultaDeFiltros(filtros) {
+    return "?" + new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== "" && v != null));
+}
+
+// Paginador Anterior / Siguiente del HTML (ids "paginador-..."); se oculta si todo entra en una página
+function mostrarPaginador(pagina, total) {
+    const hasta = Math.min((pagina + 1) * POR_PAGINA, total);
+    document.getElementById("paginador").style.display = total > POR_PAGINA ? "" : "none";
+    document.getElementById("paginador-texto").textContent = `${pagina * POR_PAGINA + 1}–${hasta} de ${total}`;
+    document.getElementById("paginador-anterior").disabled = pagina === 0;
+    document.getElementById("paginador-siguiente").disabled = hasta >= total;
 }
 
 // ---------- CSV ----------
@@ -49,7 +59,7 @@ function generarCSV(tickets, nombreProveedor, nombreProducto) {
 
     for (const t of tickets) {
         filas.push([
-            celdaNumero(t.id),
+            celdaNumero(numeroDeTicket(t)),
             celdaTexto(t.fecha.split("-").reverse().join("/") + (t.hora ? ` ${t.hora.slice(0, 5)}` : "")),
             celdaTexto(t.estado === "cerrado" ? "Cerrado" : "Abierto"),
             celdaTexto(nombreProveedor(t)),
@@ -87,7 +97,7 @@ function textoParaArchivo(texto) {
     return String(texto).trim().replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, "_");
 }
 
-// Ej: ["AgroPeso", "Berg"] + 2026-11-01 / 2026-11-20 -> AgroPeso_Berg_2026-11-01_a_2026-11-20.csv
+// Ej: [NOMBRE_EMPRESA, "Berg"] + 2026-11-01 / 2026-11-20 -> AgroPeso_Berg_2026-11-01_a_2026-11-20.csv
 function nombreDeArchivo(partes, desde, hasta, hoy) {
     let fechas;
     if (desde && hasta) fechas = `${desde}_a_${hasta}`;

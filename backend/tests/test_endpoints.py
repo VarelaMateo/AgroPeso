@@ -370,6 +370,35 @@ def test_numero_de_ticket_repetido_responde_409(session, proveedor):
     assert "987654321" in r.json()["detail"]
 
 
+def test_editar_numero_de_ticket_y_repetido_responde_409(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id, "numero_ticket": 555})
+    otro = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id}).json()
+    edicion = {**TICKET, "supplier_id": proveedor.id}
+    r = client.put(f"/tickets/{otro['id']}", json={**edicion, "numero_ticket": 556})
+    assert r.status_code == 200 and r.json()["numero_ticket"] == 556
+    assert client.put(f"/tickets/{otro['id']}", json={**edicion, "numero_ticket": 555}).status_code == 409
+
+
+def test_filtro_numero_usa_el_propio_o_el_interno(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    propio = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id, "numero_ticket": 777777}).json()
+    sin_numero = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id}).json()
+    assert [t["id"] for t in client.get("/tickets/?numero=777777").json()] == [propio["id"]]
+    assert sin_numero["id"] in [t["id"] for t in client.get(f"/tickets/?numero={sin_numero['id']}").json()]
+    assert propio["id"] not in [t["id"] for t in client.get(f"/tickets/?numero={propio['id']}").json()]
+
+
+def test_nombre_empresa_es_publico(monkeypatch):
+    app.dependency_overrides.clear()
+    monkeypatch.setenv("NOMBRE_EMPRESA", "Báscula Berg")
+    assert client.get("/config").json() == {"nombre_empresa": "Báscula Berg"}
+    monkeypatch.delenv("NOMBRE_EMPRESA")
+    assert client.get("/config").json() == {"nombre_empresa": "AgroPeso"}
+
+
 def test_dar_de_baja_corta_la_sesion_abierta(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
@@ -394,3 +423,25 @@ def test_cliente_no_puede_listar_usuarios_ni_editar_proveedores_o_productos():
     assert client.delete("/suppliers/1").status_code == 403
     assert client.put("/products/1", json={"name": "x"}).status_code == 403
     assert client.delete("/products/1").status_code == 403
+
+
+# --- Filtros, paginación y resumen de tickets ---
+
+def test_cliente_solo_ve_el_resumen_y_la_pagina_de_su_proveedor(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    propio = crear_ticket_api(proveedor, fecha="2020-02-10")
+    otro_proveedor = client.post("/suppliers/", json={"name": "Otro proveedor test"}).json()
+    assert client.post("/tickets/", json={**TICKET, "supplier_id": otro_proveedor["id"], "fecha": "2020-02-10"}).status_code == 201
+
+    como(UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=proveedor.id))
+    filtros = f"desde=2020-02-01&hasta=2020-02-28&supplier_id={otro_proveedor['id']}"  # pide otro: se ignora
+    assert [t["id"] for t in client.get(f"/tickets/?{filtros}&limit=10").json()] == [propio["id"]]
+    assert client.get(f"/tickets/resumen?{filtros}").json() == {"cantidad": 1, "cerrados": 0, "abiertos": 1, "neto_cerrado": 0}
+
+
+def test_limit_fuera_de_rango_responde_422():
+    como(ADMIN_SIN_BD)
+    assert client.get("/tickets/?limit=0").status_code == 422
+    assert client.get("/tickets/?limit=501").status_code == 422
+    assert client.get("/tickets/?offset=-1").status_code == 422

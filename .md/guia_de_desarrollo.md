@@ -91,6 +91,7 @@ Variables opcionales de seguridad y depuración (AGROPESO-032):
 |---|---|---|
 | `DB_ECHO` | `false` | `true` muestra cada consulta SQL en la consola. Solo para depurar: incluye datos como los hashes de las contraseñas |
 | `DOCS_HABILITADOS` | `true` en local, `false` en Railway | Muestra `/docs`, `/redoc` y `/openapi.json`. Railway se detecta solo (variables `RAILWAY_ENVIRONMENT_*`) |
+| `NOMBRE_EMPRESA` | `AgroPeso` | Nombre de la báscula en el encabezado, el título de las pestañas y el nombre del CSV. Lo sirve `GET /config` (público, lo usa el login) |
 
 `SECRET_KEY` tiene que tener al menos 32 caracteres; si es más corta, la API lo avisa en el log al arrancar.
 

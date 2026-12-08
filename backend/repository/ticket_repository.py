@@ -1,7 +1,9 @@
+from datetime import date
 from typing import Optional
-from sqlalchemy import select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from models.suppliers import Supplier
 from models.ticket_model import EstadoTicket, Ticket, TicketDB
 from utils.exceptions import TicketDuplicadoError
 
@@ -27,13 +29,51 @@ class TicketRepository:
             return None
         return self._to_entity(ticket_db)
 
-    def get_all_tickets(self, estado: Optional[EstadoTicket] = None, supplier_id = None) -> list[Ticket]:
-        consulta = select(TicketDB).order_by(TicketDB.fecha.desc(), TicketDB.hora.desc(), TicketDB.id.desc())
+    # Todos los filtros son opcionales y se combinan con AND (None o "" no filtra)
+    def _filtrar(self, consulta, estado: Optional[EstadoTicket] = None, supplier_id=None, product_id=None,
+                 facturado: Optional[bool] = None, desde: Optional[date] = None, hasta: Optional[date] = None,
+                 buscar: Optional[str] = None, numero: Optional[int] = None):
+        if numero is not None:
+            # El número que ve el usuario: el propio de la báscula, o el interno si no tiene
+            consulta = consulta.where(or_(TicketDB.numero_ticket == numero,
+                                          and_(TicketDB.numero_ticket.is_(None), TicketDB.id == numero)))
         if estado is not None:
             consulta = consulta.where(TicketDB.estado == estado.value)
         if supplier_id is not None:
-            consulta = consulta.where(TicketDB.supplier_id == supplier_id) 
+            consulta = consulta.where(TicketDB.supplier_id == supplier_id)
+        if product_id is not None:
+            consulta = consulta.where(TicketDB.product_id == product_id)
+        if facturado is not None:
+            consulta = consulta.where(TicketDB.facturado == facturado)
+        if desde is not None:
+            consulta = consulta.where(TicketDB.fecha >= desde)
+        if hasta is not None:
+            consulta = consulta.where(TicketDB.fecha <= hasta)
+        if buscar:
+            patron = f"%{buscar}%"
+            consulta = consulta.join(Supplier, Supplier.id == TicketDB.supplier_id).where(or_(
+                TicketDB.patente.ilike(patron), TicketDB.chofer.ilike(patron), Supplier.name.ilike(patron)))
+        return consulta
+
+    # limit=None trae todo lo que coincide (lo usa la exportación); las tablas piden de a una página
+    def get_all_tickets(self, estado: Optional[EstadoTicket] = None, supplier_id=None,
+                        limit: Optional[int] = None, offset: int = 0, **filtros) -> list[Ticket]:
+        consulta = self._filtrar(select(TicketDB), estado, supplier_id, **filtros)
+        consulta = consulta.order_by(TicketDB.fecha.desc(), TicketDB.hora.desc(), TicketDB.id.desc())
+        consulta = consulta.limit(limit).offset(offset)
         return [self._to_entity(t) for t in self.session.scalars(consulta).all()]
+
+    # Totales de los tickets que coinciden con los filtros, calculados en la base (sin traer las filas)
+    def resumen(self, **filtros) -> dict:
+        cerrado = TicketDB.estado == EstadoTicket.CERRADO.value
+        consulta = self._filtrar(select(
+            func.count(TicketDB.id),
+            func.coalesce(func.sum(case((cerrado, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((cerrado, TicketDB.peso_neto), else_=0)), 0),
+        ).select_from(TicketDB), **filtros)
+        cantidad, cerrados, neto = self.session.execute(consulta).one()
+        return {"cantidad": cantidad, "cerrados": int(cerrados), "abiertos": cantidad - int(cerrados),
+                "neto_cerrado": int(neto)}
 
     def update_ticket(self, ticket: Ticket) -> Optional[Ticket]:
         ticket_db = self.session.get(TicketDB, ticket.id)
@@ -54,7 +94,11 @@ class TicketRepository:
         ticket_db.facturado = ticket.facturado
         ticket_db.factura_id = ticket.factura_id
 
-        self.session.commit()
+        try:
+            self.session.commit()
+        except IntegrityError:
+            self.session.rollback()
+            raise TicketDuplicadoError(f"Ya existe un ticket con el número {ticket.numero_ticket}")
         self.session.refresh(ticket_db)
         return self._to_entity(ticket_db)
 

@@ -29,7 +29,7 @@ class RepositorioEnMemoria:
         self.tickets[ticket.id] = ticket
         return ticket
 
-    def get_all_tickets(self, estado=None, supplier_id=None):
+    def get_all_tickets(self, estado=None, supplier_id=None, **_):
         tickets = list(self.tickets.values())   # usá cómo guardás los tickets
         if estado is not None:
             tickets = [t for t in tickets if t.estado == estado]

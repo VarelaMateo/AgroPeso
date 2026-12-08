@@ -76,6 +76,12 @@ app.include_router(backup_router.router)
 app.include_router(factura_router.router)
 
 
+# Nombre de la báscula para las pantallas; público porque el login también lo muestra
+@app.get("/config", include_in_schema=False)
+def configuracion():
+    return {"nombre_empresa": os.getenv("NOMBRE_EMPRESA", "").strip() or "AgroPeso"}
+
+
 # Cada báscula sirve sus propias pantallas: frontend y API en el mismo origen (AGROPESO-036)
 @app.get("/", include_in_schema=False)
 def inicio():

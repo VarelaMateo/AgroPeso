@@ -4,10 +4,12 @@
 
 | Método | Ruta | Descripción | Respuesta |
 |---|---|---|---|
-| **GET** | `/tickets/` | Lista los tickets, los más recientes primero. Filtro opcional `?estado=abierto` o `?estado=cerrado` | `list[TicketResponse]` (200) |
+| **GET** | `/tickets/` | Lista los tickets, los más recientes primero. Filtros opcionales (se combinan): `estado`, `supplier_id`, `product_id`, `facturado`, `desde`, `hasta` (fechas `YYYY-MM-DD`) `buscar` (patente, chofer o nombre del proveedor) y `numero` (el N° propio del ticket, o el interno si no tiene uno). Paginación con `limit` (1–500) y `offset`; sin `limit` trae todo lo que coincide | `list[TicketResponse]` (200) |
+| **GET** | `/tickets/resumen` | Totales de los tickets que coinciden con los mismos filtros, calculados en la base | `{cantidad, cerrados, abiertos, neto_cerrado}` (200) |
 | **POST** | `/tickets/` | Registra una nueva pesada. Si se envía sin `peso_bruto` queda abierto. | `TicketResponse` (201) |
 | **PATCH** | `/tickets/{ticket_id}/cerrar`| Registra la segunda pesada y cierra el ticket. | `TicketResponse` (200) |
-| **PUT** | `/tickets/{ticket_id}` | Edita un ticket abierto o cerrado (solo admin). Recalcula el neto. | `TicketResponse` (200) |
+| **PUT** | `/tickets/{ticket_id}` | Edita un ticket abierto o cerrado (solo admin), incluido su `numero_ticket`. Recalcula el neto. Número repetido: 409 | `TicketResponse` (200) |
+| **GET** | `/config` | Nombre de la báscula (`NOMBRE_EMPRESA`, por defecto `AgroPeso`). Público, sin token | `{nombre_empresa}` (200) |
 
 ---
 
@@ -83,6 +85,7 @@ Todos los endpoints de `/tickets` requieren enviar el token JWT en el encabezado
 | `PATCH /tickets/{id}/cerrar` | Permitido | 403 Forbidden | 401 Unauthorized |
 | `PUT /tickets/{id}` | Permitido | 403 Forbidden | 401 Unauthorized |
 | `GET /tickets/` | Todos los tickets | Solo los de su `supplier_id` | 401 Unauthorized |
+| `GET /tickets/resumen` | Todos los tickets | Solo los de su `supplier_id` (ignora otro `supplier_id`) | 401 Unauthorized |
 | `GET /tickets/{id}` | Cualquier ticket | Solo si pertenece a su `supplier_id` (si no, 404) | 401 Unauthorized |
 
 **Códigos de seguridad adicionales:**
