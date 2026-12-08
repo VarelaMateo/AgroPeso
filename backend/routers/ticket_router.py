@@ -9,7 +9,7 @@ from models.ticket_model import Ticket, EstadoTicket
 from repository.product_repository import ProductRepository
 from repository.supplier_repository import SupplierRepository
 from repository.ticket_repository import TicketRepository
-from schemas.ticket_schema import TicketClose, TicketCreate, TicketResponse, TicketResumen, TicketUpdate
+from schemas.ticket_schema import TicketCambioResponse, TicketClose, TicketCreate, TicketResponse, TicketResumen, TicketUpdate
 from services.ticket_service import TicketService
 from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketDuplicadoError, TicketNoEncontradoError
 
@@ -66,6 +66,15 @@ def obtener_ticket(ticket_id: int, db: Session = Depends(get_db), user: UsuarioA
     except TicketNoEncontradoError as e:
         raise HTTPException(status_code = 404, detail = str(e))
 
+# Quién cambió qué en el ticket, del cambio más nuevo al más viejo (solo admin)
+@router.get("/{ticket_id}/cambios", response_model=list[TicketCambioResponse])
+def cambios_de_ticket(ticket_id: int, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    exigir_admin(user)
+    try:
+        return crear_servicio(db).cambios_de_ticket(ticket_id)
+    except TicketNoEncontradoError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
 @router.patch("/{ticket_id}/cerrar", response_model = TicketResponse)
 def cerrar_ticket(ticket_id: int, datos: TicketClose, db: Session=Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
     exigir_admin(user)
@@ -84,7 +93,7 @@ def editar_ticket(ticket_id: int, datos: TicketUpdate, db: Session = Depends(get
     service = crear_servicio(db)
 
     try:
-        return service.editar_ticket(ticket_id, **datos.model_dump())
+        return service.editar_ticket(ticket_id, **datos.model_dump(), usuario=user.username)
     except (TicketNoEncontradoError, ReferenciaNoEncontradaError) as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ReglaNegocioError as e:

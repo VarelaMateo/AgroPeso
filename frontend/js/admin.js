@@ -834,7 +834,50 @@ const editarNeto = document.getElementById("editar-neto");
 const editarError = document.getElementById("editar-error");
 const editarGuardar = document.getElementById("editar-guardar");
 
+const editarCambiosLista = document.getElementById("editar-cambios-lista");
 let ticketEnEdicion = null;
+
+const NOMBRES_DE_CAMPO = {
+    fecha: "Fecha", hora: "Hora", numero_ticket: "N° de ticket", chofer: "Chofer", patente: "Patente",
+    supplier_id: "Proveedor", product_id: "Producto", peso_tara: "Tara", peso_bruto: "Bruto", estado: "Estado",
+};
+
+// El valor guardado como texto, como lo ve el usuario (ids -> nombres, kilos, fechas)
+function valorDeCambio(campo, valor) {
+    if (valor === null) return "—";
+    if (campo === "supplier_id") return proveedoresPorId[valor] ?? `#${valor}`;
+    if (campo === "product_id") return productosPorId[valor] ?? `#${valor}`;
+    if (campo === "peso_tara" || campo === "peso_bruto") return `${Number(valor).toLocaleString("es-AR")} kg`;
+    if (campo === "fecha") return formatoFecha(valor);
+    if (campo === "hora") return valor.slice(0, 5);
+    return valor;
+}
+
+async function cargarCambiosDelTicket(id) {
+    editarCambiosLista.replaceChildren(crearItemCambio("Cargando..."));
+    try {
+        const respuesta = await fetchConToken(`${API_TICKETS}${id}/cambios`);
+        if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
+        const cambios = await respuesta.json();
+        if (ticketEnEdicion?.id !== id) return; // se cerró o se abrió otro mientras cargaba
+        editarCambiosLista.replaceChildren(...(cambios.length === 0
+            ? [crearItemCambio("Sin cambios desde que se cargó.")]
+            : cambios.map((c) => {
+                const [dia, hora] = c.fecha_hora.split("T");
+                return crearItemCambio(`${formatoFecha(dia)} ${hora.slice(0, 5)} · ${c.usuario}: ` +
+                    `${NOMBRES_DE_CAMPO[c.campo] ?? c.campo} ${valorDeCambio(c.campo, c.antes)} → ${valorDeCambio(c.campo, c.despues)}`);
+            })));
+    } catch (error) {
+        console.error("Error al cargar los cambios del ticket:", error);
+        editarCambiosLista.replaceChildren(crearItemCambio("No se pudo cargar el historial."));
+    }
+}
+
+function crearItemCambio(texto) {
+    const item = document.createElement("li");
+    item.textContent = texto;
+    return item;
+}
 
 function mostrarErrorEditar(texto) {
     editarError.textContent = texto;
@@ -889,6 +932,7 @@ function abrirModalEditar(ticket) {
         ? "El peso neto se recalcula al guardar."
         : "Dejá el peso bruto vacío para que siga abierto, o cargalo para cerrarlo.";
     actualizarNetoEditar();
+    cargarCambiosDelTicket(ticket.id);
 
     modalEditar.style.display = "block";
     setTimeout(() => editarChofer.focus(), 50);

@@ -3,7 +3,7 @@ from datetime import date, time
 from enum import Enum
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, Integer, String, Date, Time, ForeignKey, func
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Date, Time, ForeignKey, func
 from sqlalchemy.orm import relationship
 
 from config.database import Base
@@ -60,3 +60,15 @@ class TicketDB(Base):  # Tabla de MySQL
 
     supplier = relationship("Supplier", back_populates="tickets")
     product = relationship("Product", back_populates="tickets")
+
+
+class TicketCambioDB(Base):  # Un campo modificado al editar un ticket: no se edita ni se borra
+    __tablename__ = "ticket_cambios"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    ticket_id = Column(Integer, ForeignKey("tickets.id"), nullable=False, index=True)
+    fecha_hora = Column(DateTime, nullable=False)  # hora de Argentina, como la de los tickets
+    usuario = Column(String(50), nullable=False)
+    campo = Column(String(30), nullable=False)
+    antes = Column(String(200), nullable=True)
+    despues = Column(String(200), nullable=True)

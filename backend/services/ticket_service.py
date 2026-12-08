@@ -1,13 +1,25 @@
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from repository.product_repository import ProductRepository
 from repository.supplier_repository import SupplierRepository
 from repository.ticket_repository import TicketRepository
-from models.ticket_model import EstadoTicket, Ticket
+from models.ticket_model import EstadoTicket, Ticket, TicketCambioDB
 from models.user_model import Rol
 from utils.hora_local import ahora, hoy
 from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketNoEncontradoError
+
+
+# Lo que se compara al editar; el neto no hace falta: sale de bruto y tara
+CAMPOS_AUDITADOS = ("fecha", "hora", "numero_ticket", "chofer", "patente", "supplier_id", "product_id",
+                    "peso_tara", "peso_bruto", "estado")
+
+
+def _como_texto(valor) -> Optional[str]:
+    if valor is None:
+        return None
+    return valor.value if isinstance(valor, EstadoTicket) else str(valor)
 
 
 class TicketService:
@@ -48,8 +60,9 @@ class TicketService:
     def editar_ticket(self, ticket_id: int, chofer: str, patente: Optional[str], peso_tara: int,
                       peso_bruto: Optional[int], supplier_id: int, product_id: Optional[int],
                       fecha: Optional[date] = None, hora: Optional[time] = None,
-                      numero_ticket: Optional[int] = None) -> Ticket:
+                      numero_ticket: Optional[int] = None, usuario: str = "") -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
+        original = replace(ticket)  # copia: para registrar qué valores tenía antes
         if fecha is not None:
             self.validar_fecha(fecha)
         # Se valida con lo que va a quedar guardado: el ticket todavía no se modificó
@@ -83,10 +96,20 @@ class TicketService:
         ticket.estado = estado
         ticket.numero_ticket = numero_ticket
 
-        actualizado = self.repository.update_ticket(ticket)
+        momento = ahora().replace(microsecond=0)
+        cambios = [TicketCambioDB(ticket_id=ticket_id, fecha_hora=momento, usuario=usuario, campo=campo,
+                                  antes=_como_texto(getattr(original, campo)),
+                                  despues=_como_texto(getattr(ticket, campo)))
+                   for campo in CAMPOS_AUDITADOS if getattr(original, campo) != getattr(ticket, campo)]
+
+        actualizado = self.repository.update_ticket(ticket, cambios)
         if actualizado is None:
             raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
         return actualizado
+
+    def cambios_de_ticket(self, ticket_id: int) -> list[TicketCambioDB]:
+        self.obtener_ticket(ticket_id)  # 404 si no existe
+        return self.repository.cambios_de_ticket(ticket_id)
 
     def obtener_ticket (self, ticket_id: int) -> Ticket:
         ticket_encontrado = self.repository.get_ticket_by_id(ticket_id) 
