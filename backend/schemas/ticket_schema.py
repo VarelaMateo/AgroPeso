@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -108,3 +108,14 @@ class TicketResumen(BaseModel):
     cerrados: int
     abiertos: int
     neto_cerrado: int
+
+
+class TicketCambioResponse(BaseModel):
+    """Un campo que cambió al editar un ticket: quién, cuándo y de qué valor a cuál."""
+    model_config = ConfigDict(from_attributes=True)
+
+    fecha_hora: datetime
+    usuario: str
+    campo: str
+    antes: Optional[str] = None
+    despues: Optional[str] = None

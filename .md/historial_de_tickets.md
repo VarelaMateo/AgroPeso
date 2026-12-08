@@ -1324,8 +1324,22 @@ Muchas básculas ya tienen su numeración o su talonario, y todas las pantallas 
 
 ## MejorasVentas-004: registro de cambios en los tickets
 
-**Estado:** abierto.
-
 Hoy se puede editar una pesada sin que quede guardado quién la cambió ni qué valores tenía antes. Si hay una discusión con un productor por un peso, no hay cómo demostrar nada, y para vender es un argumento fuerte.
 
-**Objetivo:** cada edición de un ticket deja un registro con quién la hizo, cuándo y qué valores tenía antes, y se puede consultar.
+- **Tabla `ticket_cambios`** (migración `0003`): una fila por campo modificado con el ticket, la fecha y hora (de Argentina), el usuario, el campo y los valores antes y después como texto.
+- **Al editar** (`PUT /tickets/{id}`): el servicio compara el ticket antes y después y guarda solo los campos que cambiaron (fecha, hora, N°, chofer, patente, proveedor, producto, tara, bruto y estado), en el mismo commit que la edición. Si la edición falla, no queda registro.
+- **`GET /tickets/{id}/cambios`** (solo admin): el historial, del cambio más nuevo al más viejo.
+- **Panel del admin:** el modal *Editar ticket* tiene un desplegable *Historial de cambios*, con proveedor y producto por nombre y los pesos en kg.
+
+### Decisiones
+
+- Solo se registran las ediciones: cerrar un ticket o facturarlo es el flujo normal, no una corrección.
+- El neto no se guarda aparte: sale de bruto y tara.
+- Los cambios no se editan ni se borran desde la API.
+- El cliente (productor) no ve el historial por ahora.
+
+### Verificación
+
+- `tests/test_server.py`: solo se registra el campo que cambió, con el usuario y los valores.
+- `tests/test_endpoints.py`: editar bruto y patente deja dos cambios con el usuario del token; `/cambios` da 403 al cliente y 404 si el ticket no existe.
+- En el navegador: el desplegable muestra "Sin cambios" en un ticket sin ediciones y la lista formateada (con una respuesta simulada, sin tocar la base).

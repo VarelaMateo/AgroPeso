@@ -4,7 +4,7 @@ from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from models.suppliers import Supplier
-from models.ticket_model import EstadoTicket, Ticket, TicketDB
+from models.ticket_model import EstadoTicket, Ticket, TicketCambioDB, TicketDB
 from utils.exceptions import TicketDuplicadoError
 
 class TicketRepository:
@@ -75,10 +75,12 @@ class TicketRepository:
         return {"cantidad": cantidad, "cerrados": int(cerrados), "abiertos": cantidad - int(cerrados),
                 "neto_cerrado": int(neto)}
 
-    def update_ticket(self, ticket: Ticket) -> Optional[Ticket]:
+    # cambios: el registro de la edición; se guarda en el mismo commit, así no queda un cambio sin su ticket
+    def update_ticket(self, ticket: Ticket, cambios: list[TicketCambioDB] = ()) -> Optional[Ticket]:
         ticket_db = self.session.get(TicketDB, ticket.id)
         if ticket_db is None:
             return None
+        self.session.add_all(cambios)
         ticket_db.fecha = ticket.fecha
         ticket_db.hora = ticket.hora
         ticket_db.chofer = ticket.chofer
@@ -101,6 +103,10 @@ class TicketRepository:
             raise TicketDuplicadoError(f"Ya existe un ticket con el número {ticket.numero_ticket}")
         self.session.refresh(ticket_db)
         return self._to_entity(ticket_db)
+
+    def cambios_de_ticket(self, ticket_id: int) -> list[TicketCambioDB]:
+        consulta = select(TicketCambioDB).where(TicketCambioDB.ticket_id == ticket_id)
+        return list(self.session.scalars(consulta.order_by(TicketCambioDB.id.desc())).all())
 
     def _to_db (self, ticket: Ticket) -> TicketDB:
         return TicketDB(
