@@ -491,3 +491,44 @@ def test_editar_ticket_facturado_responde_409_y_no_cambia_nada(session, proveedo
     assert r.status_code == 409
     assert "anular la factura" in r.json()["detail"]
     assert client.get(f"/tickets/{ticket['id']}").json()["peso_bruto"] == 48260
+
+
+# --- Anulación de tickets ---
+
+def test_cliente_no_puede_anular_ticket():
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    assert client.patch("/tickets/1/anular", json={"motivo": "error"}).status_code == 403
+
+
+def test_anular_ticket_no_suma_no_se_factura_ni_se_edita(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    valido = crear_ticket_api(proveedor, peso_bruto=48260, fecha="2020-03-10")
+    erroneo = crear_ticket_api(proveedor, peso_bruto=30000, fecha="2020-03-10")
+
+    assert client.patch(f"/tickets/{erroneo['id']}/anular", json={"motivo": "x"}).status_code == 422  # motivo corto
+    r = client.patch(f"/tickets/{erroneo['id']}/anular", json={"motivo": "Pesada duplicada"})
+    assert r.status_code == 200
+    anulado = r.json()
+    assert (anulado["estado"], anulado["motivo_anulacion"], anulado["anulado_por"]) == ("anulado", "Pesada duplicada", "admin_test")
+    assert anulado["anulado_en"] is not None
+
+    filtros = f"desde=2020-03-01&hasta=2020-03-31&supplier_id={proveedor.id}"
+    assert client.get(f"/tickets/resumen?{filtros}").json() == {
+        "cantidad": 1, "cerrados": 1, "abiertos": 0, "neto_cerrado": valido["peso_neto"]}
+    assert len(client.get(f"/tickets/?{filtros}").json()) == 2  # sigue en la base: nunca se borra
+
+    factura = client.post("/facturas/", json={"numero_factura": "A-ANUL-1", "supplier_id": proveedor.id,
+                                              "fecha_factura": "2020-04-01", "fecha_desde": "2020-03-01",
+                                              "fecha_hasta": "2020-03-31", "total": 1000})
+    assert factura.status_code == 201, factura.text
+    assert factura.json()["cantidad_tickets"] == 1
+    assert client.get(f"/tickets/{erroneo['id']}").json()["facturado"] is False
+
+    assert client.patch(f"/tickets/{erroneo['id']}/anular", json={"motivo": "otra vez"}).status_code == 400
+    assert client.put(f"/tickets/{erroneo['id']}", json={**TICKET, "supplier_id": proveedor.id, "peso_bruto": 50000}).status_code == 400
+    assert client.patch(f"/tickets/{valido['id']}/anular", json={"motivo": "ya facturado"}).status_code == 409
+
+    cambios = {c["campo"]: c for c in client.get(f"/tickets/{erroneo['id']}/cambios").json()}
+    assert (cambios["estado"]["antes"], cambios["estado"]["despues"]) == ("cerrado", "anulado")
+    assert cambios["motivo_anulacion"]["despues"] == "Pesada duplicada"

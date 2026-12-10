@@ -43,6 +43,7 @@ class TicketService:
 
     def cerrar_ticket(self, ticket_id: int, peso_bruto: int) -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
+        self._no_anulado(ticket)
         
         if ticket.estado == EstadoTicket.CERRADO:
             raise ReglaNegocioError(f"El ticket {ticket_id} ya esta cerrado")
@@ -62,6 +63,7 @@ class TicketService:
                       fecha: Optional[date] = None, hora: Optional[time] = None,
                       numero_ticket: Optional[int] = None, usuario: str = "") -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
+        self._no_anulado(ticket)
         if ticket.facturado:  # la factura quedaría incoherente con sus pesadas
             raise TicketFacturadoError(f"El ticket {ticket_id} ya esta facturado: para corregirlo hay que anular la factura primero")
         original = replace(ticket)  # copia: para registrar qué valores tenía antes
@@ -108,6 +110,30 @@ class TicketService:
         if actualizado is None:
             raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
         return actualizado
+
+    def anular_ticket(self, ticket_id: int, motivo: str, usuario: str) -> Ticket:
+        """Marca el ticket como anulado (nunca se borra): deja de sumar en el resumen y no se factura."""
+        ticket = self.obtener_ticket(ticket_id)
+        self._no_anulado(ticket)
+        if ticket.facturado:
+            raise TicketFacturadoError(f"El ticket {ticket_id} ya esta facturado: para anularlo hay que anular la factura primero")
+        momento = ahora().replace(microsecond=0)
+        cambios = [TicketCambioDB(ticket_id=ticket_id, fecha_hora=momento, usuario=usuario, campo="estado",
+                                  antes=ticket.estado.value, despues=EstadoTicket.ANULADO.value),
+                   TicketCambioDB(ticket_id=ticket_id, fecha_hora=momento, usuario=usuario,
+                                  campo="motivo_anulacion", antes=None, despues=motivo)]
+        ticket.estado = EstadoTicket.ANULADO
+        ticket.motivo_anulacion = motivo
+        ticket.anulado_por = usuario
+        ticket.anulado_en = momento
+        actualizado = self.repository.update_ticket(ticket, cambios)
+        if actualizado is None:
+            raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
+        return actualizado
+
+    def _no_anulado(self, ticket: Ticket) -> None:
+        if ticket.estado == EstadoTicket.ANULADO:
+            raise ReglaNegocioError(f"El ticket {ticket.id} esta anulado: no se puede modificar")
 
     def cambios_de_ticket(self, ticket_id: int) -> list[TicketCambioDB]:
         self.obtener_ticket(ticket_id)  # 404 si no existe

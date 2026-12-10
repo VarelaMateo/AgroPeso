@@ -106,7 +106,7 @@ function crearCelda(texto) {
 function crearCeldaEstado(estado) {
     const td = document.createElement("td");
     const etiqueta = document.createElement("span")
-    etiqueta.className = estado === "abierto" ? "w3-tag w3-orange" : "w3-tag w3-green";
+    etiqueta.className = { abierto: "w3-tag w3-orange", anulado: "w3-tag w3-grey" }[estado] ?? "w3-tag w3-green";
     etiqueta.textContent = estado;
     td.appendChild(etiqueta);
 
@@ -129,10 +129,12 @@ function crearCeldaAcciones(ticket) {
     if (ticket.estado === "abierto") {
         celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id, numeroDeTicket(ticket))));
     }
-    // Un ticket facturado no se edita: para corregirlo hay que anular la factura primero
-    if (!ticket.facturado) {
+    // Un ticket facturado no se edita ni se anula: para corregirlo hay que anular la factura primero
+    if (!ticket.facturado && ticket.estado !== "anulado") {
         celda.appendChild(crearBotonAccion("Editar", "w3-light-grey", () => abrirModalEditar(ticket)));
+        celda.appendChild(crearBotonAccion("Anular", "w3-red", () => anularTicket(ticket.id, numeroDeTicket(ticket))));
     }
+    if (ticket.estado === "anulado") celda.title = `Anulado por ${ticket.anulado_por}: ${ticket.motivo_anulacion}`;
 
     return celda;
 }
@@ -319,7 +321,7 @@ async function renderizarTabla() {
 // Estadísticas del mes (se calculan con la misma lista que ya trae la API)
 function renderizarEstadisticas() {
     const mes = fechaDeHoy().slice(0, 7); // "YYYY-MM"
-    const delMes = ticketsDelMes;
+    const delMes = ticketsDelMes.filter((t) => t.estado !== "anulado");
 
     statTicketsMes.textContent = `${delMes.length} ${delMes.length === 1 ? "ticket" : "tickets"}`;
 
@@ -843,6 +845,7 @@ let ticketEnEdicion = null;
 const NOMBRES_DE_CAMPO = {
     fecha: "Fecha", hora: "Hora", numero_ticket: "N° de ticket", chofer: "Chofer", patente: "Patente",
     supplier_id: "Proveedor", product_id: "Producto", peso_tara: "Tara", peso_bruto: "Bruto", estado: "Estado",
+    motivo_anulacion: "Motivo de anulación",
 };
 
 // El valor guardado como texto, como lo ve el usuario (ids -> nombres, kilos, fechas)
@@ -1045,6 +1048,35 @@ async function cerrarTicket(id, numero = id) {
         await avisar("No se pudo conectar con el servidor.", "Error");
     }
 }
+// Anular ticket (cargado por error): pide el motivo; el ticket queda guardado pero no suma ni se factura
+async function anularTicket(id, numero = id) {
+    const motivo = await pedirDato({
+        titulo: `Anular ticket ${numero}`,
+        texto: "Motivo de la anulación (no se puede deshacer)",
+        placeholder: "Ej: pesada duplicada",
+        textoAceptar: "Anular ticket",
+        validar: (v) => (v.length >= 3 && v.length <= 200 ? null : "El motivo debe tener entre 3 y 200 caracteres"),
+    });
+    if (motivo === null) return;
+
+    try {
+        const respuesta = await fetchConToken(`${API_TICKETS}${id}/anular`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ motivo }),
+        });
+        if (!respuesta.ok) {
+            const error = await respuesta.json().catch(() => ({}));
+            await avisar(`No se pudo anular el ticket: ${error.detail ? textoDeError(error.detail) : respuesta.status}`, "Error");
+            return;
+        }
+        await cargarTickets();
+    } catch (error) {
+        console.error("Error al anular el ticket:", error);
+        await avisar("No se pudo conectar con el servidor.", "Error");
+    }
+}
+
 // Botón central: pide el N° que se ve en la tabla, busca el ticket abierto y reutiliza cerrarTicket
 async function cerrarTicketPorId() {
     const entrada = await pedirDato({
