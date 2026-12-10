@@ -3,6 +3,7 @@ from typing import Optional
 from models.factura_model import Factura
 from repository.factura_repository import FacturaRepository
 from repository.supplier_repository import SupplierRepository
+from utils.hora_local import ahora
 from utils.exceptions import FacturaDuplicadaError, ReferenciaNoEncontradaError, ReglaNegocioError
 
 
@@ -28,11 +29,20 @@ class FacturaService:
         return self.repository.get_all_facturas(supplier_id)
 
     def registrar_pago(self, factura_id: int, pagado: bool, metodo_pago: Optional[str]) -> Factura:
+        self._no_anulada(factura_id)
         actualizada = self.repository.actualizar_pago(factura_id, pagado, metodo_pago)
         if actualizada is None:
             raise ReferenciaNoEncontradaError(f"No existe la factura con id {factura_id}")
         return actualizada
 
-    def anular_factura(self, factura_id: int) -> None:
-        if not self.repository.anular_factura(factura_id):
+    def anular_factura(self, factura_id: int, motivo: str, usuario: str) -> Factura:
+        """La factura queda guardada como anulada (con motivo, usuario y fecha) y sus pesadas se pueden volver a facturar."""
+        self._no_anulada(factura_id)
+        return self.repository.anular_factura(factura_id, motivo, usuario, ahora().replace(microsecond=0))
+
+    def _no_anulada(self, factura_id: int) -> None:
+        factura = self.repository.get_factura_by_id(factura_id)
+        if factura is None:
             raise ReferenciaNoEncontradaError(f"No existe la factura con id {factura_id}")
+        if factura.anulada:
+            raise ReglaNegocioError(f"La factura {factura.numero_factura} esta anulada: no se puede modificar")

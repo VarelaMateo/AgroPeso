@@ -86,7 +86,7 @@
     <!-- Facturas: todas (vista general) o las del proveedor elegido -->
     <section class="tarjeta">
       <h2 class="titulo-tarjeta" id="titulo-facturas">Últimas facturas emitidas</h2>
-      <p class="ayuda">Anular una factura la borra y sus pesadas vuelven a quedar sin facturar.</p>
+      <p class="ayuda">Anular una factura no la borra: queda en el historial con el motivo, quién y cuándo, y sus pesadas vuelven a quedar sin facturar.</p>
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead>
@@ -173,6 +173,8 @@
       </header>
       <div class="cuerpo">
         <p id="confirmar-texto"></p>
+        <label for="confirmar-motivo">Motivo de la anulación</label>
+        <input id="confirmar-motivo" class="campo" maxlength="200" autocomplete="off" placeholder="Ej.: total mal cargado">
         <p id="confirmar-error" class="texto-error" role="alert" style="display: none;"></p>
         <div class="acciones">
           <button type="button" id="confirmar-cancelar" class="boton boton-gris">Cancelar</button>

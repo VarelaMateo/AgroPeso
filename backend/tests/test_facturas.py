@@ -51,7 +51,7 @@ def test_cliente_recibe_403_en_todos_los_endpoints():
     assert client.get("/facturas/").status_code == 403
     assert client.post("/facturas/", json={**FACTURA, "supplier_id": 1}).status_code == 403
     assert client.patch("/facturas/1/pago", json={"pagado": True, "metodo_pago": "Efectivo"}).status_code == 403
-    assert client.delete("/facturas/1").status_code == 403
+    assert client.patch("/facturas/1/anular", json={"motivo": "error"}).status_code == 403
 
 
 def test_validaciones_de_entrada_responden_422():
@@ -140,13 +140,25 @@ def test_listar_filtra_por_proveedor(session, proveedor):
     assert factura["id"] in [f["id"] for f in client.get("/facturas/").json()]
 
 
-def test_anular_factura_libera_sus_pesadas(session, proveedor):
+def test_anular_factura_no_la_borra_y_libera_sus_pesadas(session, proveedor):
     admin_con_base(session)
     t = pesada(proveedor, "2025-03-10")
     factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
 
-    assert client.delete(f"/facturas/{factura['id']}").status_code == 204
+    assert client.patch(f"/facturas/{factura['id']}/anular", json={"motivo": "x"}).status_code == 422  # motivo corto
+    r = client.patch(f"/facturas/{factura['id']}/anular", json={"motivo": "Total mal cargado"})
+    assert r.status_code == 200, r.text
+    anulada = r.json()
+    assert (anulada["anulada"], anulada["motivo_anulacion"], anulada["anulado_por"]) == (True, "Total mal cargado", "admin_test")
+    assert anulada["anulado_en"] is not None
 
     assert (ticket(t)["facturado"], ticket(t)["factura_id"]) == (False, None)
-    assert client.get(f"/facturas/?supplier_id={proveedor.id}").json() == []
-    assert client.delete(f"/facturas/{factura['id']}").status_code == 404
+    assert [f["id"] for f in client.get(f"/facturas/?supplier_id={proveedor.id}").json()] == [factura["id"]]  # sigue guardada
+    assert client.patch(f"/facturas/{factura['id']}/anular", json={"motivo": "otra vez"}).status_code == 400
+    assert client.patch(f"/facturas/{factura['id']}/pago", json={"pagado": True, "metodo_pago": "Efectivo"}).status_code == 400
+    assert client.patch("/facturas/999999/anular", json={"motivo": "no existe"}).status_code == 404
+
+    # Las pesadas liberadas se facturan de nuevo con otro número (el anulado no se reutiliza)
+    assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 409
+    nueva = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "numero_factura": "TEST-0002"})
+    assert nueva.status_code == 201 and ticket(t)["factura_id"] == nueva.json()["id"]
