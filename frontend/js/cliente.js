@@ -103,7 +103,7 @@ function mostrarFilaUnica(tbody, texto, columnas) {
 }
 
 function actualizarEstadisticas() {
-    const delMes = ticketsDelMes;
+    const delMes = ticketsDelMes.filter((t) => t.estado !== "anulado");  // igual que el resumen del mes anterior
     const cantidadMesAnterior = resumenMesAnterior.cantidad;
 
     statTotal.textContent = resumenTotal.cantidad.toLocaleString("es-AR");
