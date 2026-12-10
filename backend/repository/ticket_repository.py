@@ -63,14 +63,15 @@ class TicketRepository:
         consulta = consulta.limit(limit).offset(offset)
         return [self._to_entity(t) for t in self.session.scalars(consulta).all()]
 
-    # Totales de los tickets que coinciden con los filtros, calculados en la base (sin traer las filas)
+    # Totales de los tickets que coinciden con los filtros, calculados en la base (sin traer las filas).
+    # Los anulados no cuentan
     def resumen(self, **filtros) -> dict:
         cerrado = TicketDB.estado == EstadoTicket.CERRADO.value
         consulta = self._filtrar(select(
             func.count(TicketDB.id),
             func.coalesce(func.sum(case((cerrado, 1), else_=0)), 0),
             func.coalesce(func.sum(case((cerrado, TicketDB.peso_neto), else_=0)), 0),
-        ).select_from(TicketDB), **filtros)
+        ).select_from(TicketDB).where(TicketDB.estado != EstadoTicket.ANULADO.value), **filtros)
         cantidad, cerrados, neto = self.session.execute(consulta).one()
         return {"cantidad": cantidad, "cerrados": int(cerrados), "abiertos": cantidad - int(cerrados),
                 "neto_cerrado": int(neto)}
@@ -95,6 +96,9 @@ class TicketRepository:
         ticket_db.estado = ticket.estado.value
         ticket_db.facturado = ticket.facturado
         ticket_db.factura_id = ticket.factura_id
+        ticket_db.motivo_anulacion = ticket.motivo_anulacion
+        ticket_db.anulado_por = ticket.anulado_por
+        ticket_db.anulado_en = ticket.anulado_en
 
         try:
             self.session.commit()
@@ -142,4 +146,7 @@ class TicketRepository:
             estado = EstadoTicket(ticket_db.estado),
             facturado = bool(ticket_db.facturado),
             factura_id = ticket_db.factura_id,
+            motivo_anulacion = ticket_db.motivo_anulacion,
+            anulado_por = ticket_db.anulado_por,
+            anulado_en = ticket_db.anulado_en,
         )

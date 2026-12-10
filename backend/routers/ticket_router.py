@@ -9,7 +9,7 @@ from models.ticket_model import Ticket, EstadoTicket
 from repository.product_repository import ProductRepository
 from repository.supplier_repository import SupplierRepository
 from repository.ticket_repository import TicketRepository
-from schemas.ticket_schema import TicketCambioResponse, TicketClose, TicketCreate, TicketResponse, TicketResumen, TicketUpdate
+from schemas.ticket_schema import TicketAnular, TicketCambioResponse, TicketClose, TicketCreate, TicketResponse, TicketResumen, TicketUpdate
 from services.ticket_service import TicketService
 from utils.exceptions import (ReferenciaNoEncontradaError, ReglaNegocioError, TicketDuplicadoError, TicketFacturadoError,
                               TicketNoEncontradoError)
@@ -103,3 +103,16 @@ def editar_ticket(ticket_id: int, datos: TicketUpdate, db: Session = Depends(get
         raise HTTPException(status_code=400, detail=str(e))
     except TicketDuplicadoError as e:
         raise HTTPException(status_code=409, detail=str(e))
+
+# Anula un ticket cargado por error: queda guardado (nunca se borra), pero no suma ni se factura
+@router.patch("/{ticket_id}/anular", response_model=TicketResponse)
+def anular_ticket(ticket_id: int, datos: TicketAnular, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    exigir_admin(user)
+    try:
+        return crear_servicio(db).anular_ticket(ticket_id, datos.motivo, user.username)
+    except TicketNoEncontradoError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except TicketFacturadoError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except ReglaNegocioError as e:
+        raise HTTPException(status_code=400, detail=str(e))
