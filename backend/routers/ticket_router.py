@@ -15,12 +15,19 @@ from utils.exceptions import (ReferenciaNoEncontradaError, ReglaNegocioError, Ti
                               TicketNoEncontradoError)
 
 from middleware.security import exigir_admin, get_current_user
-from models.user_model import UsuarioActual
+from models.user_model import Rol, UsuarioActual
 
 router = APIRouter(prefix="/tickets", tags=["Tickets"])
 
 def crear_servicio(db: Session) -> TicketService:
     return TicketService(TicketRepository(db), SupplierRepository(db), ProductRepository(db))
+
+# El cliente ve el motivo de la anulación, pero no el usuario interno del admin que la hizo
+def para_el_usuario(ticket: Ticket, user: UsuarioActual) -> TicketResponse:
+    respuesta = TicketResponse.model_validate(ticket)
+    if user.rol == Rol.CLIENTE:
+        respuesta.anulado_por = None
+    return respuesta
 
 @router.post("/", response_model=TicketResponse, status_code=201)
 def create_ticket(datos: TicketCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
@@ -50,7 +57,7 @@ def filtros_de_tickets(estado: Optional[EstadoTicket] = None, supplier_id: Optio
 def listar_ticket(filtros: dict = Depends(filtros_de_tickets), limit: Optional[int] = Query(None, ge=1, le=500),
                   offset: int = Query(0, ge=0), db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
     service = crear_servicio(db)
-    return service.obtener_todos_los_tickets(user, limit=limit, offset=offset, **filtros)
+    return [para_el_usuario(t, user) for t in service.obtener_todos_los_tickets(user, limit=limit, offset=offset, **filtros)]
 
 @router.get("/resumen", response_model=TicketResumen)
 def resumen_tickets(filtros: dict = Depends(filtros_de_tickets), db: Session = Depends(get_db),
@@ -63,7 +70,7 @@ def obtener_ticket(ticket_id: int, db: Session = Depends(get_db), user: UsuarioA
     service = crear_servicio(db)
 
     try:
-        return service.obtener_ticket_de_usuario(ticket_id, user)
+        return para_el_usuario(service.obtener_ticket_de_usuario(ticket_id, user), user)
     except TicketNoEncontradoError as e:
         raise HTTPException(status_code = 404, detail = str(e))
 

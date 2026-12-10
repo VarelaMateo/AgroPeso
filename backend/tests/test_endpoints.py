@@ -532,3 +532,14 @@ def test_anular_ticket_no_suma_no_se_factura_ni_se_edita(session, proveedor):
     cambios = {c["campo"]: c for c in client.get(f"/tickets/{erroneo['id']}/cambios").json()}
     assert (cambios["estado"]["antes"], cambios["estado"]["despues"]) == ("cerrado", "anulado")
     assert cambios["motivo_anulacion"]["despues"] == "Pesada duplicada"
+
+
+def test_cliente_ve_el_motivo_pero_no_quien_anulo(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    ticket = crear_ticket_api(proveedor, peso_bruto=48260, fecha="2020-03-10")
+    client.patch(f"/tickets/{ticket['id']}/anular", json={"motivo": "Pesada duplicada"})
+
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=proveedor.id))
+    for visto in (client.get(f"/tickets/{ticket['id']}").json(), client.get("/tickets/").json()[0]):
+        assert (visto["motivo_anulacion"], visto["anulado_por"]) == ("Pesada duplicada", None)
