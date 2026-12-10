@@ -49,6 +49,7 @@ from sqlalchemy.exc import IntegrityError
 from models.suppliers import SupplierEntity
 from schemas.user_schema import ClienteCreate
 from services.auth_service import verify_password
+from repository.supplier_repository import SupplierRepository
 from services.user_service import UserService
 from utils.exceptions import ReglaNegocioError, UsuarioDuplicadoError, UsuarioNoEncontradoError
 
@@ -195,3 +196,34 @@ def test_repositorio_lista_solo_clientes(session, proveedor):
     nombres = [u.username for u in repo.get_clients()]
     assert "zz_cliente_test" in nombres
     assert "zz_admin_test" not in nombres
+
+
+# --- MejorasVentas-005: cada usuario cambia su propia contraseña ---
+
+def _servicio_con_cliente(session, proveedor):
+    servicio = UserService(UserRepository(session), SupplierRepository(session))
+    servicio.crear_cliente("cliente_clave", "clave_vieja", proveedor.id)
+    return servicio
+
+
+def test_cambiar_password_con_la_actual_correcta(session, proveedor):
+    servicio = _servicio_con_cliente(session, proveedor)
+    assert servicio.cambiar_password("cliente_clave", "clave_vieja", "clave_nueva") is True
+    guardado = UserRepository(session).get_user_by_username("cliente_clave")
+    assert verify_password("clave_nueva", guardado.password_hash)
+    assert not verify_password("clave_vieja", guardado.password_hash)
+
+
+def test_cambiar_password_con_la_actual_mal_no_cambia_nada(session, proveedor):
+    servicio = _servicio_con_cliente(session, proveedor)
+    assert servicio.cambiar_password("cliente_clave", "otra_cosa", "clave_nueva") is False
+    guardado = UserRepository(session).get_user_by_username("cliente_clave")
+    assert verify_password("clave_vieja", guardado.password_hash)
+
+
+def test_cambiar_password_rechaza_igual_al_usuario_o_a_la_actual(session, proveedor):
+    servicio = _servicio_con_cliente(session, proveedor)
+    with pytest.raises(ReglaNegocioError):
+        servicio.cambiar_password("cliente_clave", "clave_vieja", "Cliente_Clave")
+    with pytest.raises(ReglaNegocioError):
+        servicio.cambiar_password("cliente_clave", "clave_vieja", "clave_vieja")
