@@ -22,7 +22,18 @@ if getpass("Repetir contraseña: ") != password:
 session = SessionLocal()
 try:
     repo = UserRepository(session)
-    repo.create_user(User(username=username, password_hash=get_password_hash(password), rol=Rol.ADMIN))
-    print("Usuario admin creado.")
+    existente = repo.get_user_by_username(username)
+    if existente is None:
+        repo.create_user(User(username=username, password_hash=get_password_hash(password), rol=Rol.ADMIN))
+        print("Usuario admin creado.")
+    elif existente.rol != Rol.ADMIN:
+        raise SystemExit(f"'{username}' es un cliente: su contraseña la cambia el admin desde la pantalla de clientes")
+    elif input(f"El admin '{username}' ya existe. ¿Resetear su contraseña? (s/n): ").strip().lower() == "s":
+        existente.password_hash = get_password_hash(password)
+        existente.activo = True
+        repo.update_user(existente)
+        print("Contraseña del admin reseteada.")
+    else:
+        print("No se cambió nada.")
 finally:
     session.close()

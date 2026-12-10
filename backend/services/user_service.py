@@ -1,7 +1,7 @@
 from models.user_model import Rol, User
 from repository.supplier_repository import SupplierRepository
 from repository.user_repository import UserRepository
-from services.auth_service import get_password_hash
+from services.auth_service import authenticate_user, get_password_hash
 from utils.exceptions import ReglaNegocioError, UsuarioDuplicadoError, UsuarioNoEncontradoError
 
 
@@ -41,6 +41,19 @@ class UserService:
         cliente.supplier_id = supplier_id
         cliente.activo = True
         return self.repository.update_user(cliente)
+
+    def cambiar_password(self, username: str, actual: str, nueva: str) -> bool:
+        """El propio usuario (admin o cliente) cambia su contraseña. Devuelve False si la actual no coincide."""
+        user = authenticate_user(self.repository, username, actual)
+        if user is None:
+            return False
+        if nueva.strip().lower() == username.lower():
+            raise ReglaNegocioError("La contraseña no puede ser igual al usuario")
+        if nueva == actual:
+            raise ReglaNegocioError("La contraseña nueva tiene que ser distinta de la actual")
+        user.password_hash = get_password_hash(nueva)
+        self.repository.update_user(user)
+        return True
 
     def desactivar_cliente(self, username: str, supplier_id: int) -> None:
         """Baja lógica: el cliente deja de poder entrar. No se borra nada de la base."""

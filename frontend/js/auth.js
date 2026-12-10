@@ -173,3 +173,78 @@ fetch(`${API_BASE}/config`)
 function numeroDeTicket(t) {
     return t.numero_ticket ?? t.id;
 }
+
+// ---------- Cambiar mi contraseña (admin y cliente) ----------
+// Cualquier pantalla con un botón #btn-clave abre este formulario; el modal se arma acá una sola vez.
+
+const btnClave = document.getElementById("btn-clave");
+if (btnClave) {
+    const modal = document.createElement("div");
+    modal.className = "w3-modal";
+    modal.style.zIndex = 5;
+    modal.innerHTML = `
+      <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 420px;">
+        <header class="w3-container w3-green"><h3>Cambiar contraseña</h3></header>
+        <form class="w3-container w3-padding-16">
+          <p><label>Contraseña actual
+            <input name="actual" type="password" class="w3-input w3-border w3-round" autocomplete="current-password" required></label></p>
+          <p><label>Contraseña nueva (mínimo 8 caracteres)
+            <input name="nueva" type="password" class="w3-input w3-border w3-round" autocomplete="new-password" minlength="8" required></label></p>
+          <p><label>Repetir contraseña nueva
+            <input name="repetida" type="password" class="w3-input w3-border w3-round" autocomplete="new-password" required></label></p>
+          <p class="clave-mensaje w3-small" style="display: none;"></p>
+          <p class="w3-right-align">
+            <button type="button" class="clave-cancelar w3-button w3-round w3-light-grey">Cancelar</button>
+            <button type="submit" class="w3-button w3-round w3-green">Guardar</button>
+          </p>
+        </form>
+      </div>`;
+    document.body.appendChild(modal);
+
+    const form = modal.querySelector("form");
+    const mensaje = modal.querySelector(".clave-mensaje");
+    const guardar = form.querySelector("button[type='submit']");
+    const avisar = (texto, ok = false) => {
+        mensaje.textContent = texto;
+        mensaje.className = `clave-mensaje w3-small ${ok ? "w3-text-green" : "w3-text-red"}`;
+        mensaje.style.display = "block";
+    };
+    const cerrar = () => { modal.style.display = "none"; };
+
+    btnClave.addEventListener("click", () => {
+        form.reset();
+        mensaje.style.display = "none";
+        modal.style.display = "block";
+        form.actual.focus();
+    });
+    modal.querySelector(".clave-cancelar").addEventListener("click", cerrar);
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (form.nueva.value !== form.repetida.value) {
+            avisar("Las contraseñas nuevas no coinciden");
+            return;
+        }
+        guardar.disabled = true;
+        try {
+            const r = await fetchConToken(`${API_BASE}/auth/password`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ actual: form.actual.value, nueva: form.nueva.value }),
+            });
+            if (r.ok) {
+                avisar("Contraseña cambiada", true);
+                setTimeout(cerrar, 1200);
+                return;
+            }
+            const { detail } = await r.json().catch(() => ({}));
+            // 422: detail es la lista de errores de validación de FastAPI
+            avisar(Array.isArray(detail) ? detail[0].msg.replace("Value error, ", "") : detail || `Error ${r.status}`);
+        } catch (error) {
+            console.error("Error al cambiar la contraseña:", error);
+            avisar("No se pudo conectar con el servidor");
+        } finally {
+            guardar.disabled = false;
+        }
+    });
+}

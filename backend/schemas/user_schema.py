@@ -53,6 +53,21 @@ class ClienteCreate(BaseModel):
         return self
 
 
+class CambioPassword(BaseModel):
+    """Lo que un usuario logueado envía para cambiar su propia contraseña."""
+    model_config = ConfigDict(extra="forbid")
+
+    actual: str = Field(min_length=1, max_length=128)
+    nueva: str = Field(min_length=8)
+
+    @field_validator("nueva")
+    @classmethod
+    def limite_de_bcrypt(cls, v: str) -> str:
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError("La contraseña puede tener hasta 72 bytes (límite de bcrypt)")
+        return v
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
