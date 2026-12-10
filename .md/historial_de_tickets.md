@@ -1343,3 +1343,21 @@ Hoy se puede editar una pesada sin que quede guardado quién la cambió ni qué 
 - `tests/test_server.py`: solo se registra el campo que cambió, con el usuario y los valores.
 - `tests/test_endpoints.py`: editar bruto y patente deja dos cambios con el usuario del token; `/cambios` da 403 al cliente y 404 si el ticket no existe.
 - En el navegador: el desplegable muestra "Sin cambios" en un ticket sin ediciones y la lista formateada (con una respuesta simulada, sin tocar la base).
+
+## MejorasVentas-008: freno de login por IP + usuario, en la base
+
+El freno a la fuerza bruta era solo por usuario y vivía en memoria: cualquiera podía trabar al admin 15 minutos con 5 intentos, y el contador se perdía al reiniciar o con más de un worker.
+
+- **Tabla `intentos_login`** (migración `0005`): una fila por intento fallido con la clave `IP|usuario` y la hora (de Argentina). El login correcto borra los de esa clave; cada fallo nuevo borra de paso los vencidos de todos.
+- **Por IP + usuario:** los fallos desde una IP no frenan al mismo usuario desde otra.
+- **Retardo progresivo en vez de bloqueo duro:** a partir del 5.º fallo en 15 minutos hay que esperar 30 s desde el último, y el retardo se duplica con cada fallo (1 min, 2 min...) hasta 15 min. Responde 429 con `Retry-After`.
+- **Cambio de contraseña** (`PUT /auth/password`): usa el mismo freno y la misma clave.
+
+### Decisiones
+
+- En Railway hay que poner `FORWARDED_ALLOW_IPS=*` para que uvicorn lea la IP real del proxy. Sin la variable todos llegan con la IP del proxy y el freno queda por usuario, como antes, pero con el retardo progresivo.
+- Un atacante con muchas IPs sigue pudiendo probar claves a ritmo lento: para eso harían falta captcha o 2FA, fuera de este ticket.
+
+### Verificación
+
+- `tests/test_seguridad.py`: se frena al 6.º intento, otra IP con el mismo usuario sigue pudiendo intentar, el retardo arranca en 30 s y se duplica, y vencida la ventana se vuelve a intentar; el login correcto reinicia el contador.

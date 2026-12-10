@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 
 from config.database import Base
@@ -40,3 +40,11 @@ class UsuarioActual:
     rol: Rol
     supplier_id: Optional[int] = None
     
+
+class IntentoLoginDB(Base):
+    """Un intento fallido de login o de cambio de contraseña, por IP + usuario."""
+    __tablename__ = "intentos_login"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    clave = Column(String(120), nullable=False, index=True)
+    momento = Column(DateTime, nullable=False)

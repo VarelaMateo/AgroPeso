@@ -48,6 +48,7 @@ Variables del servicio app:
 | `DB_NAME` | `${{MySQL.MYSQLDATABASE}}` |
 | `SECRET_KEY` | Nueva para cada báscula, de 32 caracteres o más. **Nunca se repite entre básculas** |
 | `BACKUP_DIR` | `/data/backups` |
+| `FORWARDED_ALLOW_IPS` | `*` (uvicorn toma la IP real del cliente del proxy de Railway; sin esto el freno de login ve a todos con la misma IP) |
 
 Las de la base son referencias al MySQL del mismo proyecto: Railway completa los valores, que no se copian a mano.
 
