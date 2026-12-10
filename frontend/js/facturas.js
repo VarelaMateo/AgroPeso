@@ -223,8 +223,13 @@ function renderizarFacturas() {
     tablaFacturas.replaceChildren(...lista.map((f) => {
         const acciones = celdaCon();
         acciones.style.whiteSpace = "nowrap";
-        if (!f.pagado) acciones.append(crearBoton("Registrar pago", "boton-principal", () => abrirPago(f)));
-        acciones.append(crearBoton("Anular", "boton-rojo-contorno", () => abrirAnular(f)));
+        if (f.anulada) {
+            acciones.append(crearCartel("Anulada", "cartel-neutro"));
+            acciones.title = `Anulada por ${f.anulado_por} el ${formatoFecha(f.anulado_en.slice(0, 10))}: ${f.motivo_anulacion}`;
+        } else {
+            if (!f.pagado) acciones.append(crearBoton("Registrar pago", "boton-principal", () => abrirPago(f)));
+            acciones.append(crearBoton("Anular", "boton-rojo-contorno", () => abrirAnular(f)));
+        }
 
         const fila = document.createElement("tr");
         fila.append(crearCelda(f.numero_factura), crearCelda(formatoFecha(f.fecha_factura)));
@@ -431,12 +436,16 @@ function abrirAnular(factura) {
     $("confirmar-texto").textContent =
         `Se va a anular la factura ${factura.numero_factura} de ${nombreProveedor(factura.supplier_id)}. ` +
         `Sus ${factura.cantidad_tickets} ${factura.cantidad_tickets === 1 ? "pesada vuelve" : "pesadas vuelven"} a quedar sin facturar.`;
+    $("confirmar-motivo").value = "";
     $("confirmar-error").style.display = "none";
     modalConfirmar.style.display = "block";
+    setTimeout(() => $("confirmar-motivo").focus(), 50);
 }
 
 $("confirmar-aceptar").addEventListener("click", async () => {
-    const anulada = await enviar(`${API_FACTURAS}${facturaEnAccion.id}`, "DELETE", undefined, $("confirmar-error"));
+    const motivo = $("confirmar-motivo").value.trim();
+    if (motivo.length < 3) return mostrarError($("confirmar-error"), "El motivo debe tener al menos 3 caracteres");
+    const anulada = await enviar(`${API_FACTURAS}${facturaEnAccion.id}/anular`, "PATCH", { motivo }, $("confirmar-error"));
     if (anulada === null) return;
     cerrarModal(modalConfirmar);
     mostrarMensaje(`Factura ${facturaEnAccion.numero_factura} anulada`, "ok");

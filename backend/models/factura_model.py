@@ -1,8 +1,8 @@
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, Date, ForeignKey, Integer, Numeric, String
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String
 
 from config.database import Base
 
@@ -21,6 +21,10 @@ class Factura:  # Entidad pura
     metodo_pago: Optional[str] = None
     id: Optional[int] = None
     cantidad_tickets: int = 0  # pesadas incluidas (se calcula, no es una columna)
+    anulada: bool = False
+    motivo_anulacion: Optional[str] = None
+    anulado_por: Optional[str] = None
+    anulado_en: Optional[datetime] = None
 
 
 class FacturaDB(Base):  # Tabla de MySQL
@@ -35,3 +39,8 @@ class FacturaDB(Base):  # Tabla de MySQL
     total = Column(Numeric(12, 2, asdecimal=False), nullable=False)  # asdecimal=False: llega como float
     pagado = Column(Boolean, nullable=False, default=False, server_default="0")
     metodo_pago = Column(String(50), nullable=True)
+    # Anular no borra: queda el rastro contable de quién, cuándo y por qué
+    anulada = Column(Boolean, nullable=False, default=False, server_default="0")
+    motivo_anulacion = Column(String(200), nullable=True)
+    anulado_por = Column(String(50), nullable=True)
+    anulado_en = Column(DateTime, nullable=True)
