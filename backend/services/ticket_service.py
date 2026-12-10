@@ -8,7 +8,7 @@ from repository.ticket_repository import TicketRepository
 from models.ticket_model import EstadoTicket, Ticket, TicketCambioDB
 from models.user_model import Rol
 from utils.hora_local import ahora, hoy
-from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketNoEncontradoError
+from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketFacturadoError, TicketNoEncontradoError
 
 
 # Lo que se compara al editar; el neto no hace falta: sale de bruto y tara
@@ -62,6 +62,8 @@ class TicketService:
                       fecha: Optional[date] = None, hora: Optional[time] = None,
                       numero_ticket: Optional[int] = None, usuario: str = "") -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
+        if ticket.facturado:  # la factura quedaría incoherente con sus pesadas
+            raise TicketFacturadoError(f"El ticket {ticket_id} ya esta facturado: para corregirlo hay que anular la factura primero")
         original = replace(ticket)  # copia: para registrar qué valores tenía antes
         if fecha is not None:
             self.validar_fecha(fecha)
