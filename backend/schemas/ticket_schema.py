@@ -71,6 +71,16 @@ class TicketResponse(TicketBase):
     peso_neto: Optional[int] = None
     facturado: bool = False
     factura_id: Optional[int] = None
+    motivo_anulacion: Optional[str] = None
+    anulado_por: Optional[str] = None
+    anulado_en: Optional[datetime] = None
+
+class TicketAnular(BaseModel):
+    """Lo que el administrador envía para anular un ticket cargado por error."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True,
+                              json_schema_extra={"example": {"motivo": "Pesada duplicada"}})
+
+    motivo: str = Field(min_length=3, max_length=200)
 
 class TicketUpdate(BaseModel):
     """Lo que el administrador envía para editar un ticket (abierto o cerrado).

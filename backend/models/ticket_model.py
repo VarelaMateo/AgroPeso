@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, datetime, time
 from enum import Enum
 from typing import Optional
 
@@ -11,6 +11,7 @@ from config.database import Base
 class EstadoTicket(str, Enum):
     ABIERTO = "abierto"
     CERRADO = "cerrado"
+    ANULADO = "anulado"  # cargado por error: no suma ni se factura, pero no se borra
 
 @dataclass
 class Ticket:  # Entidad pura
@@ -28,6 +29,9 @@ class Ticket:  # Entidad pura
     facturado: bool = False  # todo ticket nace sin facturar
     factura_id: Optional[int] = None  # la factura que lo incluye
     hora: Optional[time] = None  # hora de entrada; None en tickets anteriores a la columna
+    motivo_anulacion: Optional[str] = None
+    anulado_por: Optional[str] = None
+    anulado_en: Optional[datetime] = None
 
     @property
     def peso_neto(self) -> Optional[int]:
@@ -57,6 +61,9 @@ class TicketDB(Base):  # Tabla de MySQL
     numero_ticket = Column(Integer, nullable=True, unique=True)
     facturado = Column(Boolean, nullable=False, default=False, server_default="0")
     factura_id = Column(Integer, ForeignKey("facturas.id"), nullable=True)
+    motivo_anulacion = Column(String(200), nullable=True)
+    anulado_por = Column(String(50), nullable=True)
+    anulado_en = Column(DateTime, nullable=True)
 
     supplier = relationship("Supplier", back_populates="tickets")
     product = relationship("Product", back_populates="tickets")

@@ -86,7 +86,7 @@ function crearCelda(texto) {
 function crearCeldaEstado(estado) {
     const td = document.createElement("td");
     const etiqueta = document.createElement("span");
-    etiqueta.className = estado === "abierto" ? "w3-tag w3-round w3-orange" : "w3-tag w3-round estado-cerrado";
+    etiqueta.className = { abierto: "w3-tag w3-round w3-orange", anulado: "w3-tag w3-round w3-grey" }[estado] ?? "w3-tag w3-round estado-cerrado";
     etiqueta.textContent = estado;
     td.appendChild(etiqueta);
     return td;

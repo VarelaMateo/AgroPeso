@@ -298,7 +298,7 @@ async function cargarTickets() {
     }
     const lista = await pedirJSON(API_TICKETS + consulta);
     if (pedido !== ultimoPedido) return false;
-    tickets = lista;
+    tickets = lista.filter((t) => t.estado !== "anulado");  // no se facturan ni cuentan
     return true;
 }
 

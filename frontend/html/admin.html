@@ -21,6 +21,7 @@
 
     /* Barra de filtros combinables */
     .barra-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 0 24px 8px; }
+    .tema-oscuro .barra-superior { padding-bottom: 10px; margin-bottom: 12px; }  /* la línea del encabezado más arriba, separada de los filtros */
     .barra-filtros .filtro { display: flex; flex-direction: column; min-width: 150px; }
     .barra-filtros label { font-size: 12px; padding-left: 12px; }
     .barra-filtros select, .barra-filtros input { padding: 6px 12px; }
@@ -34,14 +35,15 @@
       gap: 24px;
       align-items: stretch;
       padding: 8px 24px 24px;
-      min-height: calc(100vh - 100px);
+      min-height: calc(100vh - 190px);  /* lo que queda debajo de la barra y los filtros */
     }
     .col { display: flex; flex-direction: column; }
-    .col-form, .col-centro { flex: 1 1 300px; }
+    .col-form { flex: 0 1 420px; }  /* la tarjeta sobresale un poco de los campos (máx. 360px) */
+    .col-centro { flex: 0 0 330px; }  /* angosta: el ancho que sobra es para la tabla */
     .col-tabla { flex: 2 1 480px; min-width: 0; }
 
     /* La lista se desplaza por dentro: con muchos tickets no estira el formulario ni las otras columnas */
-    .col-tabla .w3-responsive { max-height: calc(100vh - 190px); overflow: auto; }
+    .col-tabla .w3-responsive { max-height: calc(100vh - 290px); overflow: auto; }
     .col-tabla thead th { position: sticky; top: 0; z-index: 1; background: #fff; } /* encabezado fijo */
 
     /* Columna izquierda: formulario centrado y repartido en toda la altura */
@@ -50,26 +52,48 @@
       display: flex;
       flex-direction: column;
       justify-content: space-evenly;
-      gap: 14px;
-      padding: 24px 8%;
+      gap: 8px;
+      padding: 16px 8%;
       background:
         radial-gradient(circle at 100% 100%, rgba(139, 195, 74, 0.6) 0%, rgba(139, 195, 74, 0) 55%),
         #f1f1f1;
     }
     .tarjeta-brillo > * { width: 100%; max-width: 360px; margin: 0 auto; }
     .tarjeta-brillo p { margin: 0; }
+    .tarjeta-brillo .w3-input, .tarjeta-brillo .w3-select { padding: 5px 14px; }  /* campos más bajos: el formulario entra sin desplazar */
 
     /* Columna central: acciones y estadísticas con más aire */
-    .col-centro { gap: 24px; }
-    .grupo-acciones { display: flex; flex-direction: column; gap: 18px; }
-    .grupo-acciones h2 { margin: 0 0 4px; }
-    .btn-accion { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-top: 14px; padding-bottom: 14px; }
+    .col-centro { gap: 12px; }
+    .grupo-acciones { display: flex; flex-direction: column; gap: 16px; }
+    .grupo-acciones + .tarjeta-stat { margin-top: 20px; }  /* separa las estadísticas de los botones */
+    .grupo-acciones h4 { margin: 0; }
+    .btn-accion { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 15px 18px; font-size: 16px; }
     .flecha { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-    .tarjeta-stat { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+    .tarjeta-stat { display: flex; flex-direction: column; justify-content: center; padding: 10px 14px; font-size: 14px; }
+    .tarjeta-stat p { margin: 4px 0; }
+    /* Botones de cada fila (Cerrar, Editar, Anular) chicos para que entren sin desplazar la tabla */
+    #tabla-historial .w3-button { padding: 2px 8px; }
 
     /* Columna derecha: la caja punteada ocupa el resto de la altura */
     .caja-punteada { flex: 1; border: 1px dashed #777; }
     .titulo-tabla { text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* Compu: todo entra en la pantalla (la tabla se desplaza por dentro), sin el espacio extra para el botón de tema */
+    @media (min-width: 1151px) {
+      body:has(> .boton-tema) { padding-bottom: 0; }
+    }
+    /* Pantalla mediana: formulario y acciones lado a lado, la tabla abajo a todo el ancho */
+    @media (max-width: 1150px) {
+      .col-form, .col-centro { flex: 1 1 280px; }
+      .col-tabla { flex-basis: 100%; }
+    }
+    /* Celular: todo apilado, botones grandes uno abajo del otro */
+    @media (max-width: 640px) {
+      .col-centro { flex-basis: 100%; gap: 24px; }
+      .grupo-acciones { gap: 18px; }
+      .btn-accion { padding: 14px 16px; font-size: 16px; }
+      .tarjeta-stat { padding: 16px; font-size: 15px; }
+    }
   </style>
 </head>
 <body class="w3-white">
@@ -204,7 +228,7 @@
     <!-- Columna central: acciones y estadísticas -->
     <section class="col col-centro">
       <div class="grupo-acciones">
-        <h2><b>Acciones</b></h2>
+        <h4><b>Acciones</b></h4>
 
         <button id="btn-cerrar" type="button" class="btn-accion w3-button w3-green w3-round-xxlarge">
           <b>Cerrar ticket</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
@@ -220,16 +244,16 @@
         </button>
         <button id="btn-backup" type="button" class="btn-accion w3-button w3-green w3-round-xxlarge"
                 title="Descarga una copia completa de la base de datos (.sql)">
-          <b>Descargar Backup DB</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
+          <b>Backup DB</b><span class="flecha w3-circle w3-white w3-text-green">›</span>
         </button>
       </div>
 
-      <div class="tarjeta-stat w3-light-grey w3-round-xlarge w3-padding-large">
+      <div class="tarjeta-stat w3-light-grey w3-round-xlarge">
         <b>Tickets totales del mes</b>
-        <p class="w3-xxlarge w3-center"><b id="stat-tickets-mes">—</b></p>
+        <p class="w3-xlarge w3-center"><b id="stat-tickets-mes">—</b></p>
       </div>
 
-      <div class="tarjeta-stat w3-light-grey w3-round-xlarge w3-padding-large">
+      <div class="tarjeta-stat w3-light-grey w3-round-xlarge">
         <b>Proveedores con más tickets</b>
         <p class="w3-small w3-text-grey" style="margin-top: 0;">Este mes</p>
         <div id="lista-top-proveedores"></div>

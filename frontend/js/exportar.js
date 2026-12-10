@@ -61,7 +61,7 @@ function generarCSV(tickets, nombreProveedor, nombreProducto) {
         filas.push([
             celdaNumero(numeroDeTicket(t)),
             celdaTexto(t.fecha.split("-").reverse().join("/") + (t.hora ? ` ${t.hora.slice(0, 5)}` : "")),
-            celdaTexto(t.estado === "cerrado" ? "Cerrado" : "Abierto"),
+            celdaTexto({ cerrado: "Cerrado", abierto: "Abierto", anulado: "Anulado" }[t.estado]),
             celdaTexto(nombreProveedor(t)),
             celdaTexto(t.product_id === null ? "-" : nombreProducto(t)),
             celdaTexto(t.patente ?? "-"),
@@ -73,15 +73,16 @@ function generarCSV(tickets, nombreProveedor, nombreProducto) {
     }
 
     // Fila vacía de separación y fila de totales
+    const validos = tickets.filter((t) => t.estado !== "anulado");  // los anulados se listan pero no suman
     const cerrados = tickets.filter((t) => t.estado === "cerrado");
     const suma = (lista, campo) => lista.reduce((total, t) => total + (t[campo] ?? 0), 0);
     filas.push("");
     filas.push([
         celdaTexto("TOTALES"),
         celdaTexto(""),
-        celdaTexto(`${cerrados.length} cerradas de ${tickets.length}`),
+        celdaTexto(`${cerrados.length} cerradas de ${validos.length}`),
         celdaTexto(""), celdaTexto(""), celdaTexto(""), celdaTexto(""),
-        celdaNumero(suma(tickets, "peso_tara")),
+        celdaNumero(suma(validos, "peso_tara")),
         celdaNumero(suma(cerrados, "peso_bruto")),
         celdaNumero(suma(cerrados, "peso_neto")),
     ].join(";"));
