@@ -274,6 +274,10 @@ body.cliente-oscuro {
 .cliente-oscuro .w3-hoverable tbody tr:hover { background-color: #252927; }
 .cliente-oscuro .btn-salir { color: inherit; }
 .cliente-oscuro .boton-tema { background: #1d201f; color: #e8ebe9; border-color: #2d3230; }
+.cliente-oscuro .w3-modal { background-color: rgba(0, 0, 0, 0.7); }
+.cliente-oscuro .w3-modal-content { background-color: #1d201f; color: #e8ebe9; border: 1px solid #2d3230; }
+.cliente-oscuro .w3-modal-content .w3-input { background-color: #121413; color: #e8ebe9; border-color: #2d3230 !important; }
+.cliente-oscuro .w3-modal-content .w3-light-grey { background-color: #2d3230 !important; color: #e8ebe9 !important; }
 
 /* ---------- Facturas (AGROPESO-031) ---------- */
 

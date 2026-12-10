@@ -468,3 +468,13 @@ def test_limit_fuera_de_rango_responde_422():
     assert client.get("/tickets/?limit=0").status_code == 422
     assert client.get("/tickets/?limit=501").status_code == 422
     assert client.get("/tickets/?offset=-1").status_code == 422
+
+
+def test_cambiar_password_sin_token_responde_401():
+    assert client.put("/auth/password", json={"actual": "a", "nueva": "clave_nueva"}).status_code == 401
+
+
+def test_cambiar_password_valida_el_cuerpo():
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    assert client.put("/auth/password", json={"actual": "a", "nueva": "corta"}).status_code == 422
+    assert client.put("/auth/password", json={"actual": "a", "nueva": "clave_nueva", "x": 1}).status_code == 422
