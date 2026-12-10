@@ -1,8 +1,9 @@
+from datetime import datetime
 from typing import Optional
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from models.user_model import Rol, User, UserDB
+from models.user_model import IntentoLoginDB, Rol, User, UserDB
 from utils.exceptions import UsuarioDuplicadoError
 
 class UserRepository:
@@ -50,6 +51,22 @@ class UserRepository:
             supplier_id = user.supplier_id,
             activo = user.activo
         )
+
+    def fallos_desde(self, clave: str, desde: datetime) -> list[datetime]:
+        consulta = (select(IntentoLoginDB.momento)
+                    .where(IntentoLoginDB.clave == clave, IntentoLoginDB.momento > desde)
+                    .order_by(IntentoLoginDB.momento))
+        return list(self.session.scalars(consulta).all())
+
+    def registrar_fallo(self, clave: str, momento: datetime, borrar_antes_de: datetime) -> None:
+        # De paso se limpian los intentos vencidos de todos, para que la tabla no crezca
+        self.session.execute(delete(IntentoLoginDB).where(IntentoLoginDB.momento <= borrar_antes_de))
+        self.session.add(IntentoLoginDB(clave=clave, momento=momento))
+        self.session.commit()
+
+    def borrar_fallos(self, clave: str) -> None:
+        self.session.execute(delete(IntentoLoginDB).where(IntentoLoginDB.clave == clave))
+        self.session.commit()
 
     @staticmethod
     def _to_entity(user_db: UserDB) -> User:

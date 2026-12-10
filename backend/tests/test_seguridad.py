@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -17,14 +19,12 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def limpiar():
-    auth_router._fallidos.clear()
     yield
-    auth_router._fallidos.clear()
     app.dependency_overrides.clear()
 
 
-def login(usuario, clave):
-    return client.post("/auth/login", data={"username": usuario, "password": clave})
+def login(usuario, clave, desde=client):
+    return desde.post("/auth/login", data={"username": usuario, "password": clave})
 
 
 # --- Fuerza bruta en el login ---
@@ -36,6 +36,31 @@ def test_login_se_bloquea_despues_de_5_fallos(session):
     r = login("No_Existe_Test", "incorrecta")  # mismo usuario aunque cambien las mayúsculas
     assert r.status_code == 429
     assert int(r.headers["Retry-After"]) > 0
+
+
+def test_el_bloqueo_es_por_ip_y_no_traba_a_otras(session):
+    app.dependency_overrides[get_db] = lambda: session
+    for _ in range(auth_router.MAX_FALLIDOS):
+        login("admin_test", "incorrecta")
+    assert login("admin_test", "incorrecta").status_code == 429
+    otra_ip = TestClient(app, client=("10.0.0.2", 5000))
+    assert login("admin_test", "incorrecta", desde=otra_ip).status_code == 401
+
+
+def test_el_retardo_crece_y_despues_deja_intentar(session, monkeypatch):
+    app.dependency_overrides[get_db] = lambda: session
+    reloj = [auth_router.ahora()]
+    monkeypatch.setattr(auth_router, "ahora", lambda: reloj[0])
+    for _ in range(auth_router.MAX_FALLIDOS):
+        login("retardo_test", "mal")
+    assert int(login("retardo_test", "mal").headers["Retry-After"]) == auth_router.RETARDO_INICIAL
+
+    reloj[0] += timedelta(seconds=auth_router.RETARDO_INICIAL)  # pasó el retardo: puede probar de nuevo
+    assert login("retardo_test", "mal").status_code == 401
+    assert int(login("retardo_test", "mal").headers["Retry-After"]) == 2 * auth_router.RETARDO_INICIAL
+
+    reloj[0] += timedelta(seconds=auth_router.VENTANA_SEGUNDOS + 1)  # vencieron todos los fallos
+    assert login("retardo_test", "mal").status_code == 401
 
 
 def test_login_correcto_reinicia_los_fallos(session):
