@@ -129,7 +129,10 @@ function crearCeldaAcciones(ticket) {
     if (ticket.estado === "abierto") {
         celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id, numeroDeTicket(ticket))));
     }
-    celda.appendChild(crearBotonAccion("Editar", "w3-light-grey", () => abrirModalEditar(ticket)));
+    // Un ticket facturado no se edita: para corregirlo hay que anular la factura primero
+    if (!ticket.facturado) {
+        celda.appendChild(crearBotonAccion("Editar", "w3-light-grey", () => abrirModalEditar(ticket)));
+    }
 
     return celda;
 }

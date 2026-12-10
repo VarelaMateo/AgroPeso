@@ -6,7 +6,7 @@ from models.products import ProductEntity
 from models.suppliers import SupplierEntity
 from models.ticket_model import EstadoTicket, Ticket
 from services.ticket_service import TicketService
-from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketNoEncontradoError
+from utils.exceptions import ReferenciaNoEncontradaError, ReglaNegocioError, TicketFacturadoError, TicketNoEncontradoError
 from models.user_model import Rol, UsuarioActual
 
 ADMIN = UsuarioActual(username="admin_test", rol=Rol.ADMIN)
@@ -374,8 +374,9 @@ def test_ticket_nuevo_no_esta_facturado(service):
     assert service.registrar_pesada(crear_ticket(15160, 48260)).facturado is False
 
 
-def test_editar_ticket_no_cambia_la_facturacion(service):
+def test_editar_ticket_facturado_se_rechaza(service):
     ticket = crear_ticket_del_dia(service, date(2025, 3, 10))
     ticket.facturado, ticket.factura_id = True, 5  # como si estuviera en la factura 5
-    editado = editar(service, ticket.id, peso_bruto=50000)
-    assert (editado.facturado, editado.factura_id) == (True, 5)
+    with pytest.raises(TicketFacturadoError):
+        editar(service, ticket.id, peso_bruto=50000)
+    assert ticket.peso_bruto != 50000
