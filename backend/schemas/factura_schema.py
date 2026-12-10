@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -69,3 +69,15 @@ class FacturaResponse(BaseModel):
     pagado: bool
     metodo_pago: Optional[str] = None
     cantidad_tickets: int
+    anulada: bool = False
+    motivo_anulacion: Optional[str] = None
+    anulado_por: Optional[str] = None
+    anulado_en: Optional[datetime] = None
+
+
+class FacturaAnular(BaseModel):
+    """Lo que el administrador envía para anular una factura."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True,
+                              json_schema_extra={"example": {"motivo": "Total mal cargado"}})
+
+    motivo: str = Field(min_length=3, max_length=200)

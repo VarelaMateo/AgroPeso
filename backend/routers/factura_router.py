@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from config.database import get_db
@@ -9,7 +9,7 @@ from models.factura_model import Factura
 from models.user_model import UsuarioActual
 from repository.factura_repository import FacturaRepository
 from repository.supplier_repository import SupplierRepository
-from schemas.factura_schema import FacturaCreate, FacturaPagoUpdate, FacturaResponse
+from schemas.factura_schema import FacturaAnular, FacturaCreate, FacturaPagoUpdate, FacturaResponse
 from services.factura_service import FacturaService
 from utils.exceptions import FacturaDuplicadaError, ReferenciaNoEncontradaError, ReglaNegocioError
 
@@ -48,13 +48,18 @@ def registrar_pago(factura_id: int, datos: FacturaPagoUpdate, db: Session = Depe
         return crear_servicio(db).registrar_pago(factura_id, datos.pagado, datos.metodo_pago)
     except ReferenciaNoEncontradaError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except ReglaNegocioError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.delete("/{factura_id}", status_code=204)
-def anular_factura(factura_id: int, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+# Anular no borra la factura: queda con motivo, usuario y fecha, y sus pesadas se pueden volver a facturar
+@router.patch("/{factura_id}/anular", response_model=FacturaResponse)
+def anular_factura(factura_id: int, datos: FacturaAnular, db: Session = Depends(get_db),
+                   user: UsuarioActual = Depends(get_current_user)):
     exigir_admin(user)
     try:
-        crear_servicio(db).anular_factura(factura_id)
+        return crear_servicio(db).anular_factura(factura_id, datos.motivo, user.username)
     except ReferenciaNoEncontradaError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    return Response(status_code=204)
+    except ReglaNegocioError as e:
+        raise HTTPException(status_code=400, detail=str(e))

@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -63,15 +64,20 @@ class FacturaRepository:
         self.session.commit()
         return self.get_factura_by_id(factura_id)
 
-    def anular_factura(self, factura_id: int) -> bool:
-        """Borra la factura y sus pesadas vuelven a quedar sin facturar. False si no existía."""
-        if self.session.get(FacturaDB, factura_id) is None:
-            return False
+    def anular_factura(self, factura_id: int, motivo: str, usuario: str, momento: datetime) -> Optional[Factura]:
+        """Marca la factura como anulada (nunca se borra) y sus pesadas vuelven a quedar sin facturar.
+        None si no existía."""
+        factura_db = self.session.get(FacturaDB, factura_id)
+        if factura_db is None:
+            return None
         self.session.execute(
             update(TicketDB).where(TicketDB.factura_id == factura_id).values(facturado=False, factura_id=None))
-        self.session.execute(delete(FacturaDB).where(FacturaDB.id == factura_id))
+        factura_db.anulada = True
+        factura_db.motivo_anulacion = motivo
+        factura_db.anulado_por = usuario
+        factura_db.anulado_en = momento
         self.session.commit()
-        return True
+        return self.get_factura_by_id(factura_id)
 
     def _consultar(self, *condiciones) -> list[Factura]:
         cantidad = func.count(TicketDB.id).label("cantidad")
@@ -96,4 +102,8 @@ class FacturaRepository:
             pagado=bool(factura_db.pagado),
             metodo_pago=factura_db.metodo_pago,
             cantidad_tickets=cantidad_tickets,
+            anulada=bool(factura_db.anulada),
+            motivo_anulacion=factura_db.motivo_anulacion,
+            anulado_por=factura_db.anulado_por,
+            anulado_en=factura_db.anulado_en,
         )
