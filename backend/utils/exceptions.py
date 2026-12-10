@@ -1,6 +1,10 @@
 class ReglaNegocioError(Exception):
     pass
 
+class TicketFacturadoError(ReglaNegocioError):
+    """El ticket ya está en una factura: no se edita hasta anularla (409)."""
+    pass
+
 class TicketNoEncontradoError(Exception):
     pass
 

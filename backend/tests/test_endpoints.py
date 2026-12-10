@@ -478,3 +478,16 @@ def test_cambiar_password_valida_el_cuerpo():
     como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
     assert client.put("/auth/password", json={"actual": "a", "nueva": "corta"}).status_code == 422
     assert client.put("/auth/password", json={"actual": "a", "nueva": "clave_nueva", "x": 1}).status_code == 422
+
+
+def test_editar_ticket_facturado_responde_409_y_no_cambia_nada(session, proveedor):
+    from models.ticket_model import TicketDB
+    como(ADMIN)
+    usar_sesion(session)
+    ticket = crear_ticket_api(proveedor, peso_bruto=48260)
+    session.get(TicketDB, ticket["id"]).facturado = True
+    session.commit()
+    r = client.put(f"/tickets/{ticket['id']}", json={**TICKET, "supplier_id": proveedor.id, "peso_bruto": 50000})
+    assert r.status_code == 409
+    assert "anular la factura" in r.json()["detail"]
+    assert client.get(f"/tickets/{ticket['id']}").json()["peso_bruto"] == 48260
