@@ -596,3 +596,48 @@ def test_empleado_no_puede_cambiar_su_contrasena():
     como(EMPLEADO)
     r = client.put("/auth/password", json={"actual": "clave123", "nueva": "otraclave1"})
     assert r.status_code == 403
+
+
+# --- MejorasVentas-016: alta de empleados (base real, se deshace con rollback) ---
+
+EMPLEADO_NUEVO = {"username": "empleado_api_test", "password": "clave123"}
+
+
+def test_admin_crea_lista_modifica_da_de_baja_y_reactiva_empleado(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    credenciales = {"username": EMPLEADO_NUEVO["username"], "password": "otraclave9"}
+
+    r = client.post("/users/empleados", json=EMPLEADO_NUEVO)
+    assert r.status_code == 201
+    assert r.json()["rol"] == "empleado" and r.json()["supplier_id"] is None
+    assert client.post("/users/empleados", json=EMPLEADO_NUEVO).status_code == 409
+    assert EMPLEADO_NUEVO["username"] in [u["username"] for u in client.get("/users/empleados").json()]
+    assert EMPLEADO_NUEVO["username"] not in [u["username"] for u in client.get("/users/").json()]
+
+    assert client.put("/users/empleados", json={**EMPLEADO_NUEVO, "password": "otraclave9"}).status_code == 200
+    assert client.post("/auth/login", data=credenciales).status_code == 200
+
+    assert client.delete(f"/users/empleados/{EMPLEADO_NUEVO['username']}").status_code == 204
+    assert client.post("/auth/login", data=credenciales).status_code == 401
+    assert client.put("/users/empleados", json={**EMPLEADO_NUEVO, "password": "otraclave9"}).status_code == 200
+    assert client.post("/auth/login", data=credenciales).status_code == 200
+
+
+def test_empleados_inexistentes_o_de_otro_rol(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    assert client.delete("/users/empleados/no_existe_test").status_code == 404
+    assert client.put("/users/empleados", json={**EMPLEADO_NUEVO, "username": "no_existe_test"}).status_code == 404
+    assert client.post("/users/", json={**CLIENTE, "supplier_id": proveedor.id}).status_code == 201
+    assert client.delete(f"/users/empleados/{CLIENTE['username']}").status_code == 400
+    assert client.post("/users/empleados", json={**EMPLEADO_NUEVO, "supplier_id": proveedor.id}).status_code == 422
+
+
+def test_solo_el_admin_maneja_empleados():
+    for usuario in (EMPLEADO, UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)):
+        como(usuario)
+        assert client.get("/users/empleados").status_code == 403
+        assert client.post("/users/empleados", json=EMPLEADO_NUEVO).status_code == 403
+        assert client.put("/users/empleados", json=EMPLEADO_NUEVO).status_code == 403
+        assert client.delete("/users/empleados/x").status_code == 403
