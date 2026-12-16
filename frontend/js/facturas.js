@@ -147,7 +147,9 @@ function pesadasAFacturar() {
 function cartelDeProveedor(propios) {
     const pendientes = propios.filter(pendienteDeFacturar).length;
     if (pendientes > 0) return crearCartel(`${pendientes} sin facturar`, "cartel-rojo");
-    if (propios.length > 0) return crearCartel("Solo abiertas", "cartel-neutro");
+    if (propios.some((t) => t.estado === "abierto")) return crearCartel("Solo abiertas", "cartel-neutro");
+    // Lo que queda sin facturar son pesadas ya pagadas por separado
+    if (propios.length > 0) return crearCartel("Todo pagado", "cartel-verde");
     return crearCartel("Nada para facturar", "cartel-azul");
 }
 
