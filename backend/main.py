@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 import models
-from routers import ticket_router, supplier_router, product_router, user_router, auth_router, backup_router, factura_router
+from routers import ticket_router, supplier_router, product_router, user_router, auth_router, backup_router, factura_router, estadisticas_router
 from config.migraciones import migrar
 from utils.backup_automatico import respaldo_diario
 
@@ -74,6 +74,7 @@ app.include_router(user_router.router)
 app.include_router(auth_router.router)
 app.include_router(backup_router.router)
 app.include_router(factura_router.router)
+app.include_router(estadisticas_router.router)
 
 
 # Nombre de la báscula para las pantallas; público porque el login también lo muestra

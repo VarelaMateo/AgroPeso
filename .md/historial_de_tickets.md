@@ -1375,3 +1375,18 @@ A veces las pesadas no se facturan y se pagan una por una. Hasta ahora solo se p
 
 - `tests/test_facturas.py`: validación y rol (422/403), pagar una pesada la deja fuera de la factura, la facturada da 409, quitar el pago borra método y monto, abierta da 400 e inexistente 404.
 - En el navegador: registrar y quitar el pago de una pesada actualiza la tabla y el conteo de pendientes.
+
+## MejorasVentas-020: estadísticas del año (solo admin)
+
+Pantalla *Estadísticas* (botón a la izquierda de *Facturas*) con volumen, camiones, rankings y facturación del año elegido.
+
+- **`GET /estadisticas/?anio=2026`** (solo admin; por defecto el año actual): `EstadisticasRepository` trae las filas del año y `EstadisticasService` hace las cuentas.
+- **Qué cuenta:** solo pesadas cerradas y facturas no anuladas. Los pagos aparte de una pesada suman como facturado y cobrado en el mes de la pesada, y esa pesada no cuenta como "sin facturar".
+- **Promedios:** camiones y facturación por mes se dividen por los meses con actividad, no por 12.
+- **Franja horaria** con la hora de entrada; las pesadas viejas sin hora se informan aparte. El tiempo de estadía en planta queda afuera: el ticket no guarda la hora de cierre.
+- **Gráficos:** Chart.js 4.4.7 copiado en `frontend/js/vendor/` (la CSP no permite scripts de un CDN).
+
+### Verificación
+
+- `tests/test_estadisticas.py`: 401 sin token, 403 para cliente y empleado, totales y promedios, año vacío sin dividir por cero, pago aparte, y el repositorio contra la base (solo cerradas del año y facturas no anuladas).
+- En el navegador: tarjetas, gráficos y tabla con datos reales; un año vacío muestra el aviso y al volver los gráficos se redibujan sin duplicarse.
