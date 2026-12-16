@@ -1525,3 +1525,17 @@ Antes el JWT se guardaba en `localStorage`: cualquier script inyectado (XSS) pod
 
 - `tests/test_seguridad.py`: el login llega con la CSP sin w3schools ni 127.0.0.1, `/css/w3.css` se sirve, `/config` sin CSP.
 - Navegador: el login se ve igual y la consola no muestra bloqueos de CSP.
+
+## MejorasVentas-036: la plata pasa de float a Decimal en los schemas
+
+Los montos (total de factura, precio y pago de pesadas, tarifas) entraban como `float`: con montos grandes o con 3 decimales podía haber errores de centavos (por ejemplo `round(1.005, 2)` da `1.0` en float, porque 1.005 es 1.00499… en binario).
+
+- Nuevo `schemas/dinero.py`: `Monto` (Decimal, mayor a 0, entra en `Numeric(12, 2)`, se redondea a centavos con 0,005 hacia arriba) para lo que se carga, y `Pesos` para las respuestas.
+- En el JSON los montos siguen saliendo como número (un Decimal saldría como texto y el frontend lo sumaría como string): el frontend no cambia.
+- Se sacan los `round()` que hacían los schemas y el router de tarifas.
+- Los modelos siguen leyendo de la base con `asdecimal=False` (float): estadísticas y respuestas no cambian.
+
+### Verificación
+
+- `tests/test_schemas.py`: una factura de 1.005 queda en 1.01 y en el JSON es número.
+- `tests/test_estadisticas.py`: `PUT /tarifas/` redondea 17000.005 a 17000.01, responde números y rechaza 0.
