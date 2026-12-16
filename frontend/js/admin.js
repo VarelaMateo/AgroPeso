@@ -131,7 +131,7 @@ function crearCeldaAcciones(ticket) {
         celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id, numeroDeTicket(ticket))));
     }
     // Un ticket facturado no se edita ni se anula: para corregirlo hay que anular la factura primero
-    if (!ticket.facturado && ticket.estado !== "anulado") {
+    if (!esEmpleado && !ticket.facturado && ticket.estado !== "anulado") {
         celda.appendChild(crearBotonAccion("Editar", "w3-light-grey", () => abrirModalEditar(ticket)));
         celda.appendChild(crearBotonAccion("Anular", "w3-red", () => anularTicket(ticket.id, numeroDeTicket(ticket))));
     }
@@ -1391,7 +1391,11 @@ document.getElementById("btn-cliente").addEventListener("click", abrirModalClien
 document.getElementById("btn-empleado").addEventListener("click", abrirModalEmpleado);
 botonBackup.addEventListener("click", descargarBackupManual);
 
+// El empleado solo carga y cierra tickets: se esconde lo que el servidor igual le rechazaría
+const SOLO_ADMIN = ["btn-facturas", "btn-clave", "btn-empleado", "btn-proveedor", "btn-producto", "btn-cliente", "btn-backup"];
+
 async function iniciar() {
+    if (esEmpleado) for (const id of SOLO_ADMIN) document.getElementById(id).style.display = "none";
     document.getElementById("nombre-usuario").textContent = sesion.username;
     prepararCampoFecha();
     await Promise.all([cargarProveedores(), cargarProductos()]);
