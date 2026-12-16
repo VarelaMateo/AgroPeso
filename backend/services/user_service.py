@@ -42,6 +42,36 @@ class UserService:
         cliente.activo = True
         return self.repository.update_user(cliente)
 
+    def listar_empleados(self) -> list[User]:
+        return self.repository.get_employees()
+
+    def crear_empleado(self, username: str, password: str) -> User:
+        if self.repository.get_user_by_username(username) is not None:
+            raise UsuarioDuplicadoError(f"Ya existe el usuario '{username}'")
+        empleado = User(username = username, password_hash = get_password_hash(password), rol = Rol.EMPLEADO)
+        return self.repository.create_user(empleado)
+
+    def modificar_empleado(self, username: str, password: str) -> User:
+        """El admin le cambia la contraseña a un empleado. Si estaba dado de baja, lo reactiva."""
+        empleado = self._empleado(username)
+        empleado.password_hash = get_password_hash(password)
+        empleado.activo = True
+        return self.repository.update_user(empleado)
+
+    def desactivar_empleado(self, username: str) -> None:
+        """Baja lógica: el empleado deja de poder entrar. No se borra nada de la base."""
+        empleado = self._empleado(username)
+        empleado.activo = False
+        self.repository.update_user(empleado)
+
+    def _empleado(self, username: str) -> User:
+        empleado = self.repository.get_user_by_username(username)
+        if empleado is None:
+            raise UsuarioNoEncontradoError(f"No existe el usuario '{username}'")
+        if empleado.rol != Rol.EMPLEADO:
+            raise ReglaNegocioError("Solo se pueden modificar usuarios con rol 'empleado'")
+        return empleado
+
     def cambiar_password(self, username: str, actual: str, nueva: str) -> bool:
         """El propio usuario (admin o cliente) cambia su contraseña. Devuelve False si la actual no coincide."""
         user = authenticate_user(self.repository, username, actual)
