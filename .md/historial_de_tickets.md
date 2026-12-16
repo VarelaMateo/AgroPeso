@@ -1480,3 +1480,13 @@ El middleware ponía `Cache-Control: no-store` también en HTML, JS, CSS e imág
 ### Verificación
 
 - `tests/test_seguridad.py`: Chart.js llega con `Content-Encoding: gzip` y conserva `Cache-Control`; `/config` (chico) no se comprime.
+
+## MejorasVentas-029: fondo del login más liviano
+
+`frontend/img/campo.jpg` pesaba 3,4 MB (5923×3332 px), más que todo el resto del frontend junto, y es lo primero que se baja al abrir la app.
+
+- Reducida a 1920×1080, JPEG calidad 80 progresivo (conserva el perfil de color): **280 KB**. El CSS usa `cover`, así que en pantalla se ve igual.
+
+### Verificación
+
+- Revisada a ojo: sin diferencias visibles en el login.
