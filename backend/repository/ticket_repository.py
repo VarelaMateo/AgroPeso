@@ -94,8 +94,8 @@ class TicketRepository:
         ticket_db.peso_neto = ticket.peso_neto
         ticket_db.numero_ticket = ticket.numero_ticket
         ticket_db.estado = ticket.estado.value
-        ticket_db.facturado = ticket.facturado
-        ticket_db.factura_id = ticket.factura_id
+        # facturado y factura_id no se escriben acá: solo los cambia FacturaRepository. Si se copiaran del
+        # ticket leído antes, una factura generada mientras tanto perdería esta pesada (y se cobraría dos veces)
         ticket_db.motivo_anulacion = ticket.motivo_anulacion
         ticket_db.anulado_por = ticket.anulado_por
         ticket_db.anulado_en = ticket.anulado_en

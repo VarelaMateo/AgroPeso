@@ -1418,3 +1418,13 @@ El backup (diario y descarga del panel) no guardaba `ticket_cambios` ni `tarifas
 ### Verificación
 
 - `tests/test_backup.py`: el SQL incluye los cambios después de su ticket y reemplaza la fila de tarifas.
+
+## MejorasVentas-023: editar un ticket no desengancha la pesada de su factura
+
+`TicketRepository.update_ticket` guardaba `facturado` y `factura_id` con los valores leídos antes de editar. Si se generaba una factura mientras tanto, la pesada quedaba afuera de la factura (pero sumada en su total) y se podía volver a facturar.
+
+- `update_ticket` ya no escribe esos dos campos: solo los cambia `FacturaRepository` (al crear y al anular facturas).
+
+### Verificación
+
+- `tests/test_facturas.py`: leer el ticket, generar la factura y después guardar la edición deja la pesada facturada (el test falla sin el arreglo).
