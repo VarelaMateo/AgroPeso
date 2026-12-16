@@ -147,6 +147,15 @@ class TicketService:
             raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
         return actualizado
 
+    def fijar_precio(self, ticket_id: int, precio: Optional[float]) -> Ticket:
+        ticket = self.obtener_ticket(ticket_id)
+        self._no_anulado(ticket)
+        ticket.precio = None if precio is None else round(precio, 2)
+        actualizado = self.repository.update_ticket(ticket)
+        if actualizado is None:
+            raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
+        return actualizado
+
     def _no_anulado(self, ticket: Ticket) -> None:
         if ticket.estado == EstadoTicket.ANULADO:
             raise ReglaNegocioError(f"El ticket {ticket.id} esta anulado: no se puede modificar")

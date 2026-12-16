@@ -1390,3 +1390,19 @@ Pantalla *Estadísticas* (botón a la izquierda de *Facturas*) con volumen, cami
 
 - `tests/test_estadisticas.py`: 401 sin token, 403 para cliente y empleado, totales y promedios, año vacío sin dividir por cero, pago aparte, y el repositorio contra la base (solo cerradas del año y facturas no anuladas).
 - En el navegador: tarjetas, gráficos y tabla con datos reales; un año vacío muestra el aviso y al volver los gráficos se redibujan sin duplicarse.
+
+## MejorasVentas-021: precio por pesada y facturación esperada
+
+Cada pesada tiene un precio predeterminado que se puede cambiar a mano, y estadísticas cuenta como pendiente lo que falta cobrar aunque no esté facturado.
+
+- **Tabla `tarifas`** (migración `0008`, una sola fila, igual para todas las PCs): pesada $17.000, bruto > 55.000 kg $25.000, bruto > 60.000 kg $35.000, Hacienda $21.000 (producto con nombre exacto "Hacienda", sin importar el bruto). Los límites son estrictos.
+- **`GET` / `PUT /tarifas/`** (solo admin). Cambiar un precio afecta a todas las pesadas sin precio a mano, también las viejas sin pagar.
+- **Columna `tickets.precio`** (null: usa la tarifa) y **`PATCH /tickets/{id}/precio`** (solo admin) `{precio}`; `null` vuelve al predeterminado.
+- **Pantalla de facturas:** panel *Precio por pesada* a la derecha de los filtros y columna *Precio ($)* editable en las pesadas cerradas sin pagar ni facturar. El monto de *Registrar pago* y el total de *Generar Factura* vienen precargados con esos precios.
+- **Estadísticas:** las pesadas cerradas sin pagar ni facturar suman a *Pendiente* (gráfico y tarjeta) con su precio. *Facturación actual* muestra solo lo cobrado y la tarjeta nueva *Facturación anual esperada* suma cobrado + pendiente.
+- La regla del precio está en `models/tarifa_model.py` y repetida en `facturas.js` (`precioPredeterminado`): si cambia, cambiar las dos.
+
+### Verificación
+
+- `tests/test_estadisticas.py`: pendiente con cada tramo (55.000 justo es normal, 55.001 y 60.001 suben), Hacienda con bruto alto, precio a mano, facturada que no suma; tarifas y precio a mano contra la base; 401/403 para tarifas y precio.
+- Navegador: pendiente de probar con una sesión de admin.

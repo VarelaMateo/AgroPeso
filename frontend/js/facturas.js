@@ -4,6 +4,9 @@ const API_TICKETS = `${API_BASE}/tickets/`;
 const API_PROVEEDORES = `${API_BASE}/suppliers/`;
 const API_PRODUCTOS = `${API_BASE}/products/`;
 const API_FACTURAS = `${API_BASE}/facturas/`;
+const API_TARIFAS = `${API_BASE}/tarifas/`;
+const CAMPOS_TARIFA = ["normal", "mas_de_55", "mas_de_60", "hacienda"];
+const PRODUCTO_HACIENDA = "Hacienda";  // se reconoce por el nombre exacto del producto
 const METODOS_DE_PAGO = ["Transferencia", "Efectivo", "Cheque", "E-Cheq", "Cuenta Corriente"];
 
 // Guardia de rol (obtenerSesion, borrarToken, fetchConToken y cerrarSesion vienen de auth.js)
@@ -38,6 +41,7 @@ let tickets = [];            // sin proveedor elegido: las no facturadas de todo
 let ultimoPedido = 0;        // si se cambia de proveedor rápido, se descartan las respuestas viejas
 let proveedores = [];        // [{ id, name }] ordenados por nombre
 let productosPorId = {};
+let tarifa = null;           // { normal, mas_de_55, mas_de_60, hacienda }
 let facturas = [];           // ya vienen ordenadas de la más nueva a la más vieja
 let proveedorElegido = null; // { id, name } o null (vista general)
 let facturaEnAccion = null;  // la factura a pagar o anular
@@ -180,7 +184,7 @@ function renderizarDetalle() {
     const resumen = $("resumen-detalle");
     if (rangoInvalido()) {
         resumen.textContent = "";
-        mostrarFilaUnica(tablaDetalle, "La fecha Desde es posterior a Hasta", 8);
+        mostrarFilaUnica(tablaDetalle, "La fecha Desde es posterior a Hasta", 9);
         return;
     }
     const propios = tickets.filter((t) => t.supplier_id === proveedorElegido.id && enRango(t));
@@ -190,7 +194,7 @@ function renderizarDetalle() {
         `${pendientes.length} cerradas sin facturar · neto pendiente: ${formatoKilos(neto)}`;
     if (propios.length === 0) {
         mostrarFilaUnica(tablaDetalle, fechaDesde.value || fechaHasta.value
-            ? "No hay pesadas en ese rango de fechas" : "Este proveedor no tiene pesadas", 8);
+            ? "No hay pesadas en ese rango de fechas" : "Este proveedor no tiene pesadas", 9);
         return;
     }
     const numeroPorFactura = Object.fromEntries(facturas.map((f) => [f.id, f.numero_factura]));
@@ -207,10 +211,47 @@ function renderizarDetalle() {
             crearCelda(formatoKilos(t.peso_neto)),
             estado,
             crearCelda(t.factura_id === null ? "—" : (numeroPorFactura[t.factura_id] ?? `#${t.factura_id}`)),
+            celdaDePrecio(t),
             celdaDePago(t),
         );
         return fila;
     }));
+}
+
+// Precio: misma regla que precio_predeterminado() en backend/models/tarifa_model.py
+function precioPredeterminado(t) {
+    if (productosPorId[t.product_id] === PRODUCTO_HACIENDA) return tarifa.hacienda;
+    if (t.peso_bruto > 60000) return tarifa.mas_de_60;
+    if (t.peso_bruto > 55000) return tarifa.mas_de_55;
+    return tarifa.normal;
+}
+
+const precioDe = (t) => t.precio ?? precioPredeterminado(t);
+
+// Solo se edita mientras está cerrada sin pagar ni facturar; vacío vuelve al predeterminado
+function celdaDePrecio(t) {
+    if (t.estado !== "cerrado" || t.facturado || t.pagado) return crearCelda("—");
+    const campo = document.createElement("input");
+    campo.type = "number";
+    campo.min = "0.01";
+    campo.step = "0.01";
+    campo.className = "campo campo-precio";
+    campo.value = precioDe(t);
+    campo.title = t.precio === null ? "Precio predeterminado: escribí otro para cambiarlo" : "Precio puesto a mano: borralo para volver al predeterminado";
+    campo.setAttribute("aria-label", `Precio del ticket ${numeroDeTicket(t)}`);
+    campo.addEventListener("change", () => guardarPrecio(t, campo.value));
+    return celdaCon(campo);
+}
+
+async function guardarPrecio(t, valor) {
+    const precio = valor === "" ? null : Number(valor);
+    if (precio !== null && !(precio > 0)) return mostrarMensaje("El precio tiene que ser mayor a 0", "error");
+    mensaje.className = "aviso aviso-error";  // si falla, enviar muestra el error en el aviso
+    const actualizado = await enviar(`${API_TICKETS}${t.id}/precio`, "PATCH", { precio }, mensaje);
+    if (actualizado === null) return;
+    mostrarMensaje(`Ticket ${numeroDeTicket(actualizado)}: $ ${formatoPesos(precioDe(actualizado))}` +
+        (actualizado.precio === null ? " (predeterminado)" : ""), "ok");
+    await recargarTickets();
 }
 
 // Facturada: se paga con su factura (bloqueado). Abierta: todavía no se puede pagar
@@ -330,16 +371,17 @@ async function recargarTickets() {
     } catch (error) {
         console.error("Error al cargar las pesadas:", error);
         mostrarFilaUnica(proveedorElegido === null ? tablaResumen : tablaDetalle, "No se pudieron cargar las pesadas",
-            proveedorElegido === null ? 3 : 8);
+            proveedorElegido === null ? 3 : 9);
     }
 }
 
 async function cargarTodo() {
     try {
         let listaProveedores, listaProductos;
-        [listaProveedores, listaProductos, facturas] = await Promise.all([
-            pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS), pedirJSON(API_FACTURAS),
+        [listaProveedores, listaProductos, facturas, tarifa] = await Promise.all([
+            pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS), pedirJSON(API_FACTURAS), pedirJSON(API_TARIFAS),
         ]);
+        for (const campo of CAMPOS_TARIFA) $(`tarifa-${campo}`).value = tarifa[campo];
         proveedores = listaProveedores.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name));
         productosPorId = Object.fromEntries(listaProductos.map((p) => [p.id, p.name]));
         $("lista-proveedores").replaceChildren(...proveedores.map((p) => {
@@ -388,6 +430,7 @@ function abrirGenerar() {
         `${lote.length} ${lote.length === 1 ? "pesada cerrada" : "pesadas cerradas"} · ${formatoKilos(neto)} netos`;
     $("form-factura").reset();
     $("factura-fecha").value = fechaDeHoy();
+    $("factura-total").value = Math.round(lote.reduce((suma, t) => suma + precioDe(t), 0) * 100) / 100;
     actualizarMetodoFactura();
     $("factura-error").style.display = "none";
     modalFactura.style.display = "block";
@@ -447,6 +490,7 @@ function abrirPago(factura) {
 function abrirPagoPesada(t) {
     pesadaEnAccion = t;
     abrirModalPago(`Pago del ticket ${numeroDeTicket(t)}`, true);
+    $("pago-monto").value = precioDe(t);
     setTimeout(() => $("pago-monto").focus(), 50);
 }
 
@@ -478,6 +522,19 @@ $("pago-guardar").addEventListener("click", async () => {
     cerrarModal(modalPago);
     mostrarMensaje(`Factura ${actualizada.numero_factura} pagada (${actualizada.metodo_pago})`, "ok");
     await cargarTodo();
+});
+
+// Precios predeterminados
+
+$("form-tarifas").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const datos = Object.fromEntries(CAMPOS_TARIFA.map((c) => [c, Number($(`tarifa-${c}`).value)]));
+    mensaje.className = "aviso aviso-error";
+    const guardada = await enviar(API_TARIFAS, "PUT", datos, mensaje);
+    if (guardada === null) return;
+    tarifa = guardada;
+    mostrarMensaje("Precios guardados: las pesadas sin precio a mano ya usan los nuevos", "ok");
+    renderizar();
 });
 
 // Anular factura

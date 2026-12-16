@@ -102,6 +102,7 @@ class TicketRepository:
         ticket_db.pagado = ticket.pagado
         ticket_db.metodo_pago = ticket.metodo_pago
         ticket_db.monto_pagado = ticket.monto_pagado
+        ticket_db.precio = ticket.precio
 
         try:
             self.session.commit()
@@ -155,4 +156,5 @@ class TicketRepository:
             pagado = bool(ticket_db.pagado),
             metodo_pago = ticket_db.metodo_pago,
             monto_pagado = ticket_db.monto_pagado,
+            precio = ticket_db.precio,
         )

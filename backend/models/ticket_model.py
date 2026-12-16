@@ -36,6 +36,7 @@ class Ticket:  # Entidad pura
     pagado: bool = False
     metodo_pago: Optional[str] = None
     monto_pagado: Optional[float] = None
+    precio: Optional[float] = None  # puesto a mano; None: usa la tarifa predeterminada
 
     @property
     def peso_neto(self) -> Optional[int]:
@@ -71,6 +72,7 @@ class TicketDB(Base):  # Tabla de MySQL
     pagado = Column(Boolean, nullable=False, default=False, server_default="0")
     metodo_pago = Column(String(50), nullable=True)
     monto_pagado = Column(Numeric(12, 2, asdecimal=False), nullable=True)  # asdecimal=False: llega como float
+    precio = Column(Numeric(12, 2, asdecimal=False), nullable=True)  # a mano; None: tarifa predeterminada
 
     supplier = relationship("Supplier", back_populates="tickets")
     product = relationship("Product", back_populates="tickets")

@@ -50,6 +50,26 @@
         <button id="btn-generar" type="button" class="boton boton-principal" disabled
                 title="Elegí un proveedor y un rango de fechas">Generar Factura</button>
         <button id="btn-limpiar" type="button" class="boton boton-gris">Limpiar</button>
+        <!-- Precio predeterminado de cada pesada (el mismo en todas las PCs) -->
+        <form id="form-tarifas" class="barra-filtros tarifas" aria-label="Precio por pesada">
+          <div class="filtro filtro-precio">
+            <label for="tarifa-normal">Pesada ($)</label>
+            <input id="tarifa-normal" type="number" min="0.01" step="0.01" class="campo" required>
+          </div>
+          <div class="filtro filtro-precio">
+            <label for="tarifa-mas_de_55">Bruto &gt; 55.000</label>
+            <input id="tarifa-mas_de_55" type="number" min="0.01" step="0.01" class="campo" required>
+          </div>
+          <div class="filtro filtro-precio">
+            <label for="tarifa-mas_de_60">Bruto &gt; 60.000</label>
+            <input id="tarifa-mas_de_60" type="number" min="0.01" step="0.01" class="campo" required>
+          </div>
+          <div class="filtro filtro-precio">
+            <label for="tarifa-hacienda">Hacienda</label>
+            <input id="tarifa-hacienda" type="number" min="0.01" step="0.01" class="campo" required>
+          </div>
+          <button type="submit" class="boton boton-gris">Guardar precios</button>
+        </form>
       </div>
     </section>
 
@@ -76,7 +96,7 @@
         <table class="tabla">
           <thead>
             <tr>
-              <th>N° Ticket</th><th>Fecha y hora</th><th>Patente</th><th>Producto</th><th>Peso neto</th><th>Facturación</th><th>Factura</th><th>Pago</th>
+              <th>N° Ticket</th><th>Fecha y hora</th><th>Patente</th><th>Producto</th><th>Peso neto</th><th>Facturación</th><th>Factura</th><th>Precio ($)</th><th>Pago</th>
             </tr>
           </thead>
           <tbody id="tabla-detalle"></tbody>
