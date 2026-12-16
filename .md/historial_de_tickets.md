@@ -1514,3 +1514,14 @@ Antes el JWT se guardaba en `localStorage`: cualquier script inyectado (XSS) pod
 ### Verificación
 
 - `tests/test_seguridad.py`: el login deja la cookie `HttpOnly` + `SameSite=Strict`, con ella sola se lista `/tickets/`, y después del logout responde 401.
+
+## MejorasVentas-033: w3.css local y CSP como cabecera
+
+- `frontend/css/w3.css`: copia local de W3.CSS 4.10 (paquete npm `w3-css`), como ya pasaba con Chart.js. Antes venía de `w3schools.com`: si ese sitio caía o cambiaba, la app perdía los estilos, y era código de terceros dentro de pantallas con datos. Se comprobó que las 73 clases `w3-*` que usa la app existen en esa versión.
+- La CSP sale de los `<meta>` de cada HTML y la manda `cabeceras_de_seguridad` (`main.py`) en las respuestas de `/html/`, `/js/`, `/css/` e `/img/`. La API y `/docs` no la llevan.
+- Se sacan de la CSP `https://www.w3schools.com` y el resto de desarrollo `http://127.0.0.1:8000` en `connect-src`. Se agrega `frame-ancestors 'none'` (en un `<meta>` no funciona). Solo queda externo Google Fonts.
+
+### Verificación
+
+- `tests/test_seguridad.py`: el login llega con la CSP sin w3schools ni 127.0.0.1, `/css/w3.css` se sirve, `/config` sin CSP.
+- Navegador: el login se ve igual y la consola no muestra bloqueos de CSP.
