@@ -131,7 +131,7 @@ function crearCeldaAcciones(ticket) {
         celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id, numeroDeTicket(ticket))));
     }
     // Un ticket facturado no se edita ni se anula: para corregirlo hay que anular la factura primero
-    if (!esEmpleado && !ticket.facturado && ticket.estado !== "anulado") {
+    if (!ticket.facturado && ticket.estado !== "anulado") {
         celda.appendChild(crearBotonAccion("Editar", "w3-light-grey", () => abrirModalEditar(ticket)));
         celda.appendChild(crearBotonAccion("Anular", "w3-red", () => anularTicket(ticket.id, numeroDeTicket(ticket))));
     }
@@ -511,7 +511,8 @@ function renderizarLista() {
         const acciones = document.createElement("td");
         acciones.className = "w3-right-align";
         acciones.style.whiteSpace = "nowrap";
-        acciones.append(
+        // El empleado solo agrega: renombrar y borrar son del admin
+        if (!esEmpleado) acciones.append(
             crearBotonAccion("Editar", "w3-light-grey", () => renombrarEnCatalogo(id, nombre)),
             crearBotonAccion("Borrar", "w3-red", () => borrarDeCatalogo(id, nombre)),
         );
@@ -1391,8 +1392,8 @@ document.getElementById("btn-cliente").addEventListener("click", abrirModalClien
 document.getElementById("btn-empleado").addEventListener("click", abrirModalEmpleado);
 botonBackup.addEventListener("click", descargarBackupManual);
 
-// El empleado solo carga y cierra tickets: se esconde lo que el servidor igual le rechazaría
-const SOLO_ADMIN = ["btn-facturas", "btn-clave", "btn-empleado", "btn-proveedor", "btn-producto", "btn-cliente", "btn-backup"];
+// El empleado maneja tickets y agrega proveedores y productos: se esconde lo que el servidor igual le rechazaría
+const SOLO_ADMIN = ["btn-facturas", "btn-clave", "btn-empleado", "btn-cliente", "btn-backup"];
 
 async function iniciar() {
     if (esEmpleado) for (const id of SOLO_ADMIN) document.getElementById(id).style.display = "none";
