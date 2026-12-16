@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from middleware.security import exigir_admin, get_current_user
+from middleware.security import exigir_admin, exigir_operador, get_current_user
 from config.database import get_db
 
 from models.user_model import UsuarioActual
@@ -20,7 +20,7 @@ def listar_proveedores(db: Session = Depends(get_db), user: UsuarioActual = Depe
 
 @router.post("/",  response_model = SupplierResponse, status_code = 201)
 def crear_proveedor(datos: SupplierCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    exigir_admin(user)
+    exigir_operador(user)
     service = SupplierService(SupplierRepository(db))
     proveedor = SupplierEntity(**datos.model_dump()) #esquema -> entidad pura
     try:

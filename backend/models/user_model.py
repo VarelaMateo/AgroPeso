@@ -10,6 +10,7 @@ from config.database import Base
 class Rol(str, Enum):
     ADMIN = "admin"
     CLIENTE = "cliente"
+    EMPLEADO = "empleado"  # entra a la pantalla del admin, pero solo carga y cierra tickets
 
 @dataclass
 class User:

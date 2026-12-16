@@ -8,6 +8,7 @@ const API_BASE = SERVIDA_APARTE ? "http://127.0.0.1:8000" : location.origin;
 const TOKEN_KEY = "access_token";
 const PAGINAS_POR_ROL = {
     admin: "admin.html",
+    empleado: "admin.html", // misma pantalla; el servidor le deja solo crear y cerrar tickets
     cliente: "cliente.html"
 }
 

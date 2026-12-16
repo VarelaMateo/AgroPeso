@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from config.database import get_db
 from middleware.security import get_current_user
-from models.user_model import UsuarioActual
+from models.user_model import Rol, UsuarioActual
 from repository.supplier_repository import SupplierRepository
 from repository.user_repository import UserRepository
 from schemas.user_schema import CambioPassword
@@ -86,6 +86,9 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
 def cambiar_password(request: Request, datos: CambioPassword, db: Session = Depends(get_db),
                      user: UsuarioActual = Depends(get_current_user)):
     """Cualquier usuario logueado cambia su propia contraseña. La actual cuenta en el mismo freno que el login."""
+    # La clave del empleado la maneja el admin: esconder el botón no alcanza, se corta acá
+    if user.rol == Rol.EMPLEADO:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tu contraseña la cambia el administrador")
     repo = UserRepository(db)
     clave = _clave(request, user.username)
     _frenar_si_corresponde(repo, clave)

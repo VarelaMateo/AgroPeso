@@ -543,3 +543,124 @@ def test_cliente_ve_el_motivo_pero_no_quien_anulo(session, proveedor):
     como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=proveedor.id))
     for visto in (client.get(f"/tickets/{ticket['id']}").json(), client.get("/tickets/").json()[0]):
         assert (visto["motivo_anulacion"], visto["anulado_por"]) == ("Pesada duplicada", None)
+
+
+# --- MejorasVentas-014: el empleado carga y cierra tickets, nada más ---
+
+from fastapi import HTTPException
+import pytest
+
+from middleware.security import exigir_operador
+
+EMPLEADO = UsuarioActual(username="empleado_test", rol=Rol.EMPLEADO)
+
+
+@pytest.mark.parametrize("rol", [Rol.ADMIN, Rol.EMPLEADO])
+def test_exigir_operador_deja_pasar_a_admin_y_empleado(rol):
+    exigir_operador(UsuarioActual(username="x", rol=rol))
+
+
+def test_exigir_operador_rechaza_al_cliente():
+    with pytest.raises(HTTPException) as e:
+        exigir_operador(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    assert e.value.status_code == 403
+
+
+def test_empleado_crea_y_cierra_ticket(session, proveedor):
+    como(EMPLEADO)
+    usar_sesion(session)
+    r = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id})
+    assert r.status_code == 201
+    r = client.patch(f"/tickets/{r.json()['id']}/cerrar", json={"peso_bruto": 48260})
+    assert r.status_code == 200
+    assert r.json()["estado"] == "cerrado"
+    assert client.get("/tickets/").status_code == 200
+
+
+def test_empleado_no_puede_lo_que_es_solo_del_admin():
+    como(EMPLEADO)
+    assert client.get("/facturas/").status_code == 403
+    assert client.put("/suppliers/1", json={"name": "Berg"}).status_code == 403
+    assert client.delete("/suppliers/1").status_code == 403
+    assert client.put("/products/1", json={"name": "Soja"}).status_code == 403
+    assert client.delete("/products/1").status_code == 403
+    assert client.get("/users/").status_code == 403
+    assert client.post("/users/", json=CLIENTE).status_code == 403
+    assert client.get("/backup/descargar").status_code == 403
+
+
+# --- MejorasVentas-015: el empleado no cambia su propia contraseña ---
+
+def test_empleado_no_puede_cambiar_su_contrasena():
+    como(EMPLEADO)
+    r = client.put("/auth/password", json={"actual": "clave123", "nueva": "otraclave1"})
+    assert r.status_code == 403
+
+
+# --- MejorasVentas-016: alta de empleados (base real, se deshace con rollback) ---
+
+EMPLEADO_NUEVO = {"username": "empleado_api_test", "password": "clave123"}
+
+
+def test_admin_crea_lista_modifica_da_de_baja_y_reactiva_empleado(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    credenciales = {"username": EMPLEADO_NUEVO["username"], "password": "otraclave9"}
+
+    r = client.post("/users/empleados", json=EMPLEADO_NUEVO)
+    assert r.status_code == 201
+    assert r.json()["rol"] == "empleado" and r.json()["supplier_id"] is None
+    assert client.post("/users/empleados", json=EMPLEADO_NUEVO).status_code == 409
+    assert EMPLEADO_NUEVO["username"] in [u["username"] for u in client.get("/users/empleados").json()]
+    assert EMPLEADO_NUEVO["username"] not in [u["username"] for u in client.get("/users/").json()]
+
+    assert client.put("/users/empleados", json={**EMPLEADO_NUEVO, "password": "otraclave9"}).status_code == 200
+    assert client.post("/auth/login", data=credenciales).status_code == 200
+
+    assert client.delete(f"/users/empleados/{EMPLEADO_NUEVO['username']}").status_code == 204
+    assert client.post("/auth/login", data=credenciales).status_code == 401
+    assert client.put("/users/empleados", json={**EMPLEADO_NUEVO, "password": "otraclave9"}).status_code == 200
+    assert client.post("/auth/login", data=credenciales).status_code == 200
+
+
+def test_empleados_inexistentes_o_de_otro_rol(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    assert client.delete("/users/empleados/no_existe_test").status_code == 404
+    assert client.put("/users/empleados", json={**EMPLEADO_NUEVO, "username": "no_existe_test"}).status_code == 404
+    assert client.post("/users/", json={**CLIENTE, "supplier_id": proveedor.id}).status_code == 201
+    assert client.delete(f"/users/empleados/{CLIENTE['username']}").status_code == 400
+    assert client.post("/users/empleados", json={**EMPLEADO_NUEVO, "supplier_id": proveedor.id}).status_code == 422
+
+
+def test_solo_el_admin_maneja_empleados():
+    for usuario in (EMPLEADO, UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)):
+        como(usuario)
+        assert client.get("/users/empleados").status_code == 403
+        assert client.post("/users/empleados", json=EMPLEADO_NUEVO).status_code == 403
+        assert client.put("/users/empleados", json=EMPLEADO_NUEVO).status_code == 403
+        assert client.delete("/users/empleados/x").status_code == 403
+
+
+# --- El empleado también edita y anula tickets (queda su usuario en la auditoría) y agrega proveedores y productos ---
+
+def test_empleado_edita_y_anula_ticket_y_queda_registrado(session, proveedor):
+    como(EMPLEADO)
+    usar_sesion(session)
+    ticket = crear_ticket_api(proveedor, peso_bruto=48260)
+    r = client.put(f"/tickets/{ticket['id']}", json={
+        **TICKET, "supplier_id": proveedor.id, "fecha": ticket["fecha"], "hora": ticket["hora"], "peso_bruto": 47000})
+    assert r.status_code == 200
+    cambios = client.get(f"/tickets/{ticket['id']}/cambios").json()
+    assert [(c["campo"], c["usuario"]) for c in cambios] == [("peso_bruto", "empleado_test")]
+
+    r = client.patch(f"/tickets/{ticket['id']}/anular", json={"motivo": "Pesada duplicada"})
+    assert r.status_code == 200
+    assert (r.json()["estado"], r.json()["anulado_por"]) == ("anulado", "empleado_test")
+
+
+def test_empleado_agrega_proveedor_y_producto(session):
+    como(EMPLEADO)
+    usar_sesion(session)
+    assert client.post("/suppliers/", json={"name": "Proveedor del empleado"}).status_code == 201
+    assert client.post("/products/", json={"name": "Producto del empleado"}).status_code == 201

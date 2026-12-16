@@ -38,6 +38,15 @@ def test_admin_con_proveedor_es_invalido():
         UserCreate(username="admin", password="secreto1", rol="admin", supplier_id=1)
 
 
+def test_empleado_con_proveedor_es_invalido():
+    with pytest.raises(ValidationError):
+        UserCreate(username="empleado1", password="secreto1", rol="empleado", supplier_id=1)
+
+
+def test_empleado_sin_proveedor_es_valido():
+    assert UserCreate(username="empleado1", password="secreto1", rol="empleado").rol == "empleado"
+
+
 def test_rol_desconocido_es_invalido():
     with pytest.raises(ValidationError):
         UserCreate(username="x1x", password="secreto1", rol="superman")
@@ -47,7 +56,7 @@ def test_rol_desconocido_es_invalido():
 from sqlalchemy.exc import IntegrityError
 
 from models.suppliers import SupplierEntity
-from schemas.user_schema import ClienteCreate
+from schemas.user_schema import ClienteCreate, EmpleadoCreate
 from services.auth_service import verify_password
 from repository.supplier_repository import SupplierRepository
 from services.user_service import UserService
@@ -75,6 +84,25 @@ def test_cliente_create_rechaza_datos_invalidos(cambios):
         ClienteCreate(**datos)
 
 
+@pytest.mark.parametrize("cambios", [
+    {"username": "ab"},                         # usuario corto
+    {"password": "12345"},                      # contraseña corta
+    {"password": "ñ" * 37},                     # supera el límite de bcrypt
+    {"password": "juanperez"},                  # igual al usuario
+    {"supplier_id": 1},                         # un empleado no tiene proveedor
+    {"rol": "admin"},                           # el rol no se puede enviar
+])
+def test_empleado_create_rechaza_datos_invalidos(cambios):
+    datos = {"username": "juanperez", "password": "clave123", **cambios}
+    with pytest.raises(ValidationError):
+        EmpleadoCreate(**datos)
+
+
+def test_empleado_create_valido():
+    datos = EmpleadoCreate(username="  juan  ", password="clave123")
+    assert datos.username == "juan"
+
+
 class UsuariosEnMemoria:
     def __init__(self):
         self.usuarios = []
@@ -89,6 +117,10 @@ class UsuariosEnMemoria:
 
     def update_user(self, user):
         return user  # el servicio ya modificó el mismo objeto de la lista
+
+
+    def get_employees(self):
+        return [u for u in self.usuarios if u.rol == Rol.EMPLEADO]
 
 
 class ProveedoresEnMemoria:
@@ -227,3 +259,35 @@ def test_cambiar_password_rechaza_igual_al_usuario_o_a_la_actual(session, provee
         servicio.cambiar_password("cliente_clave", "clave_vieja", "Cliente_Clave")
     with pytest.raises(ReglaNegocioError):
         servicio.cambiar_password("cliente_clave", "clave_vieja", "clave_vieja")
+
+
+# --- MejorasVentas-016: alta de empleados ---
+
+def test_servicio_crea_empleado_sin_proveedor(user_service):
+    creado = user_service.crear_empleado("juan", "clave123")
+    assert creado.rol == Rol.EMPLEADO and creado.supplier_id is None
+    assert verify_password("clave123", creado.password_hash)
+    assert user_service.listar_empleados() == [creado]
+    with pytest.raises(UsuarioDuplicadoError):
+        user_service.crear_empleado("JUAN", "otraclave")
+
+
+def test_servicio_baja_y_reactivacion_de_empleado(user_service):
+    user_service.crear_empleado("juan", "clave123")
+    user_service.desactivar_empleado("JUAN")
+    assert user_service.repository.get_user_by_username("juan").activo is False
+    reactivado = user_service.modificar_empleado("juan", "nuevaclave")
+    assert reactivado.activo is True
+    assert verify_password("nuevaclave", reactivado.password_hash)
+
+
+def test_servicio_no_toca_como_empleado_a_otros_roles_ni_inexistentes(user_service):
+    user_service.repository.create_user(User(username="admin", password_hash="h", rol=Rol.ADMIN))
+    user_service.crear_cliente("berg", "clave123", 1)
+    for nombre in ("admin", "berg"):
+        with pytest.raises(ReglaNegocioError, match="empleado"):
+            user_service.modificar_empleado(nombre, "clave123")
+        with pytest.raises(ReglaNegocioError, match="empleado"):
+            user_service.desactivar_empleado(nombre)
+    with pytest.raises(UsuarioNoEncontradoError):
+        user_service.desactivar_empleado("nadie")
