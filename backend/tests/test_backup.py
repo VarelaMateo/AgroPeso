@@ -116,3 +116,45 @@ def test_admin_descarga_backup_con_todos_los_datos(session, proveedor, producto)
         f'attachment; filename="agropeso_backup_{hoy().isoformat()}.sql"'
     assert "'Proveedor de prueba'" in r.text
     assert "'Producto de prueba'" in r.text
+
+
+# --- Copia por mail (fuera de Railway) ---
+
+def test_sin_variables_de_mail_no_envia(tmp_path, monkeypatch):
+    from utils import backup_automatico
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.delenv("BACKUP_EMAIL_TO", raising=False)
+    assert backup_automatico.enviar_por_mail(tmp_path / "x.sql") is False
+
+
+def test_envia_el_backup_adjunto_por_mail(tmp_path, monkeypatch):
+    import base64
+    import json
+    from utils import backup_automatico
+
+    archivo = tmp_path / "agropeso_backup_2026-12-16.sql"
+    archivo.write_text("INSERT INTO suppliers VALUES (1);")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("BACKUP_EMAIL_TO", "a@x.com, b@x.com")
+    enviados = []
+
+    class Respuesta:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def urlopen_falso(pedido, timeout):
+        enviados.append(pedido)
+        return Respuesta()
+
+    monkeypatch.setattr(backup_automatico.urllib.request, "urlopen", urlopen_falso)
+
+    assert backup_automatico.enviar_por_mail(archivo) is True
+    pedido = enviados[0]
+    cuerpo = json.loads(pedido.data)
+    assert pedido.full_url == "https://api.resend.com/emails"
+    assert pedido.get_header("Authorization") == "Bearer re_test"
+    assert cuerpo["to"] == ["a@x.com", "b@x.com"]
+    assert cuerpo["subject"] == "Backup AgroPeso 2026-12-16"
+    adjunto = cuerpo["attachments"][0]
+    assert adjunto["filename"] == archivo.name
+    assert base64.b64decode(adjunto["content"]).decode() == "INSERT INTO suppliers VALUES (1);"

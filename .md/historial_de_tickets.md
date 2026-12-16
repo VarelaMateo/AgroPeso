@@ -1572,3 +1572,15 @@ En pantallas que no llegan a mostrar toda la barra de filtros de `facturas.html`
 ### Verificación
 
 - Medido en el navegador con el CSS nuevo: 2200px en un renglón; 1366, 1280, 1024 y 768px en dos. No se probó con el backend ni en celular.
+
+## MejorasVentas-038: el backup diario también se manda por mail
+
+La base y el Volume de backups están en la misma cuenta de Railway: si se pierde la cuenta se pierde todo.
+
+- `utils/backup_automatico.py`: `enviar_por_mail` manda el `.sql` recién creado como adjunto con la API de Resend (HTTP, porque Railway bloquea SMTP en Free/Hobby). Usa `urllib`, sin dependencias nuevas. Se activa con `RESEND_API_KEY` y `BACKUP_EMAIL_TO`; un error al mandar se registra y no frena el backup.
+- Pasos en la guía, sección *Copias de seguridad*, y variables en `despliegue_por_bascula.md`.
+
+### Verificación
+
+- `tests/test_backup.py`: sin variables no envía; con variables manda a la API de Resend el adjunto en base64, a los dos destinatarios.
+- En Railway se confirmó que el Volume está en `/data/backups`, que `FORWARDED_ALLOW_IPS` está cargada (el log muestra las IPs reales) y que el backup del día sobrevivió al deploy del 16/12. El envío real del mail no se probó.

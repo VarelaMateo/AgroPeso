@@ -163,6 +163,12 @@ Desde AGROPESO-027 hay dos respaldos, los dos con el mismo formato (`agropeso_ba
   3. Volver a desplegar. En el log aparece `Backup diario guardado en /data/backups/...`.
 
   El Volume vive en el mismo proyecto de Railway que la base: protege de deploys y reinicios, no de perder la cuenta. Igual conviene descargar un backup desde el panel cada tanto.
+* **Copia por mail (MejorasVentas-038):** para no depender solo de Railway, cuando se crea el backup del día también se manda como adjunto por mail. Railway bloquea SMTP en los planes Free y Hobby, por eso se usa la API HTTP de [Resend](https://resend.com) (gratis hasta 100 mails por día):
+  1. Crear una cuenta en Resend y una API key con permiso *Sending access*.
+  2. En **Variables** del servicio agregar `RESEND_API_KEY=<la clave>` y `BACKUP_EMAIL_TO=<correo>`. Sin dominio verificado, Resend solo deja mandar al correo con el que se creó la cuenta.
+  3. El mail sale la próxima vez que se cree un backup (al día siguiente, o al borrar el del día del Volume). En el log aparece `Backup enviado por mail`.
+
+  Sin esas variables no se manda nada (desarrollo local). Si el envío falla queda en el log y no se reintenta ese día.
 
 ### Restaurar un backup
 
