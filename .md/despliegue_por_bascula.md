@@ -49,6 +49,9 @@ Variables del servicio app:
 | `SECRET_KEY` | Nueva para cada báscula, de 32 caracteres o más. **Nunca se repite entre básculas** |
 | `BACKUP_DIR` | `/data/backups` |
 | `FORWARDED_ALLOW_IPS` | `*` (uvicorn toma la IP real del cliente del proxy de Railway; sin esto el freno de login ve a todos con la misma IP) |
+| `RESEND_API_KEY` | Clave de [Resend](https://resend.com) para mandar el backup diario por mail (copia fuera de Railway) |
+| `BACKUP_EMAIL_TO` | Correo(s) que reciben el backup, separados por coma |
+| `BACKUP_EMAIL_FROM` | Opcional. Sin dominio verificado en Resend queda `onboarding@resend.dev`, que solo puede mandar al correo de la cuenta de Resend |
 
 Las de la base son referencias al MySQL del mismo proyecto: Railway completa los valores, que no se copian a mano.
 
