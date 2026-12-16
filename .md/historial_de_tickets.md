@@ -1561,3 +1561,14 @@ Los montos (total de factura, precio y pago de pesadas, tarifas) entraban como `
 
 - `tests/test_schemas.py`: una factura de 1.005 queda en 1.01 y en el JSON es número.
 - `tests/test_estadisticas.py`: `PUT /tarifas/` redondea 17000.005 a 17000.01, responde números y rechaza 0.
+
+## MejorasVentas-037: filtros de facturas en dos renglones en notebook y tablet
+
+En pantallas que no llegan a mostrar toda la barra de filtros de `facturas.html`, los campos se partían de a uno y los precios quedaban desordenados.
+
+- `facturas.html`: proveedor, fechas, *Generar Factura* y *Limpiar* van en un grupo (`grupo-filtros`); los precios ya eran su propio grupo (`tarifas`).
+- `styles.css`: cada grupo queda en un solo renglón y achica sus campos antes de partirse; si no entran los dos, los precios bajan al segundo renglón, a la derecha. Las fechas guardan 140px para leerse enteras. En celular (≤ 600px) los grupos se vuelven a partir.
+
+### Verificación
+
+- Medido en el navegador con el CSS nuevo: 2200px en un renglón; 1366, 1280, 1024 y 768px en dos. No se probó con el backend ni en celular.
