@@ -579,12 +579,11 @@ def test_empleado_crea_y_cierra_ticket(session, proveedor):
 
 def test_empleado_no_puede_lo_que_es_solo_del_admin():
     como(EMPLEADO)
-    assert client.put("/tickets/1", json=TICKET).status_code == 403
-    assert client.patch("/tickets/1/anular", json={"motivo": "cargado por error"}).status_code == 403
-    assert client.get("/tickets/1/cambios").status_code == 403
     assert client.get("/facturas/").status_code == 403
-    assert client.post("/suppliers/", json={"name": "Berg"}).status_code == 403
-    assert client.post("/products/", json={"name": "Soja"}).status_code == 403
+    assert client.put("/suppliers/1", json={"name": "Berg"}).status_code == 403
+    assert client.delete("/suppliers/1").status_code == 403
+    assert client.put("/products/1", json={"name": "Soja"}).status_code == 403
+    assert client.delete("/products/1").status_code == 403
     assert client.get("/users/").status_code == 403
     assert client.post("/users/", json=CLIENTE).status_code == 403
     assert client.get("/backup/descargar").status_code == 403
@@ -641,3 +640,27 @@ def test_solo_el_admin_maneja_empleados():
         assert client.post("/users/empleados", json=EMPLEADO_NUEVO).status_code == 403
         assert client.put("/users/empleados", json=EMPLEADO_NUEVO).status_code == 403
         assert client.delete("/users/empleados/x").status_code == 403
+
+
+# --- El empleado también edita y anula tickets (queda su usuario en la auditoría) y agrega proveedores y productos ---
+
+def test_empleado_edita_y_anula_ticket_y_queda_registrado(session, proveedor):
+    como(EMPLEADO)
+    usar_sesion(session)
+    ticket = crear_ticket_api(proveedor, peso_bruto=48260)
+    r = client.put(f"/tickets/{ticket['id']}", json={
+        **TICKET, "supplier_id": proveedor.id, "fecha": ticket["fecha"], "hora": ticket["hora"], "peso_bruto": 47000})
+    assert r.status_code == 200
+    cambios = client.get(f"/tickets/{ticket['id']}/cambios").json()
+    assert [(c["campo"], c["usuario"]) for c in cambios] == [("peso_bruto", "empleado_test")]
+
+    r = client.patch(f"/tickets/{ticket['id']}/anular", json={"motivo": "Pesada duplicada"})
+    assert r.status_code == 200
+    assert (r.json()["estado"], r.json()["anulado_por"]) == ("anulado", "empleado_test")
+
+
+def test_empleado_agrega_proveedor_y_producto(session):
+    como(EMPLEADO)
+    usar_sesion(session)
+    assert client.post("/suppliers/", json={"name": "Proveedor del empleado"}).status_code == 201
+    assert client.post("/products/", json={"name": "Producto del empleado"}).status_code == 201

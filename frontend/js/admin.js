@@ -7,7 +7,8 @@ const PAGINA_LOGIN = "login.html";
 
 // Guardia de rol. obtenerSesion, borrarToken y fetchConToken vienen de auth.js
 const sesion = obtenerSesion();
-const accesoPermitido = sesion !== null && sesion.rol === "admin";
+const accesoPermitido = sesion !== null && (sesion.rol === "admin" || sesion.rol === "empleado");
+const esEmpleado = accesoPermitido && sesion.rol === "empleado";
 
 if (!accesoPermitido) {
     borrarToken();
@@ -510,7 +511,8 @@ function renderizarLista() {
         const acciones = document.createElement("td");
         acciones.className = "w3-right-align";
         acciones.style.whiteSpace = "nowrap";
-        acciones.append(
+        // El empleado solo agrega: renombrar y borrar son del admin
+        if (!esEmpleado) acciones.append(
             crearBotonAccion("Editar", "w3-light-grey", () => renombrarEnCatalogo(id, nombre)),
             crearBotonAccion("Borrar", "w3-red", () => borrarDeCatalogo(id, nombre)),
         );
@@ -1390,7 +1392,11 @@ document.getElementById("btn-cliente").addEventListener("click", abrirModalClien
 document.getElementById("btn-empleado").addEventListener("click", abrirModalEmpleado);
 botonBackup.addEventListener("click", descargarBackupManual);
 
+// El empleado maneja tickets y agrega proveedores y productos: se esconde lo que el servidor igual le rechazaría
+const SOLO_ADMIN = ["btn-facturas", "btn-clave", "btn-empleado", "btn-cliente", "btn-backup"];
+
 async function iniciar() {
+    if (esEmpleado) for (const id of SOLO_ADMIN) document.getElementById(id).style.display = "none";
     document.getElementById("nombre-usuario").textContent = sesion.username;
     prepararCampoFecha();
     await Promise.all([cargarProveedores(), cargarProductos()]);
