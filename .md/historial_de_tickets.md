@@ -1471,3 +1471,12 @@ El middleware ponía `Cache-Control: no-store` también en HTML, JS, CSS e imág
 ### Verificación
 
 - `tests/test_seguridad.py`: un JS lleva `no-cache` y responde `304` con su `ETag`; la API sigue con `no-store`.
+
+## MejorasVentas-028: respuestas comprimidas (GZip)
+
+- `GZipMiddleware` de Starlette (viene con FastAPI, sin dependencias nuevas): las respuestas de más de 1 KB viajan comprimidas si el navegador lo acepta (todos lo hacen). Chart.js pasa de 205 KB a 70 KB; los listados de tickets y el backup también se achican.
+- Menos de 1 KB no se comprime: el token del login queda afuera.
+
+### Verificación
+
+- `tests/test_seguridad.py`: Chart.js llega con `Content-Encoding: gzip` y conserva `Cache-Control`; `/config` (chico) no se comprime.
