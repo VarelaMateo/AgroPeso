@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 from enum import Enum
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String, Date, Time, ForeignKey, func
+from sqlalchemy import Boolean, Column, DateTime, Integer, Numeric, String, Date, Time, ForeignKey, func
 from sqlalchemy.orm import relationship
 
 from config.database import Base
@@ -32,6 +32,10 @@ class Ticket:  # Entidad pura
     motivo_anulacion: Optional[str] = None
     anulado_por: Optional[str] = None
     anulado_en: Optional[datetime] = None
+    # Pago por separado: solo para pesadas que no entran en una factura
+    pagado: bool = False
+    metodo_pago: Optional[str] = None
+    monto_pagado: Optional[float] = None
 
     @property
     def peso_neto(self) -> Optional[int]:
@@ -64,6 +68,9 @@ class TicketDB(Base):  # Tabla de MySQL
     motivo_anulacion = Column(String(200), nullable=True)
     anulado_por = Column(String(50), nullable=True)
     anulado_en = Column(DateTime, nullable=True)
+    pagado = Column(Boolean, nullable=False, default=False, server_default="0")
+    metodo_pago = Column(String(50), nullable=True)
+    monto_pagado = Column(Numeric(12, 2, asdecimal=False), nullable=True)  # asdecimal=False: llega como float
 
     supplier = relationship("Supplier", back_populates="tickets")
     product = relationship("Product", back_populates="tickets")
