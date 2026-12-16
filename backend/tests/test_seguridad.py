@@ -166,6 +166,15 @@ def test_sirve_las_pantallas_sin_tapar_la_api():
     assert client.get("/tickets/").status_code == 401  # la API sigue respondiendo, no el frontend
     assert client.get("/../backend/.env").status_code == 404  # fuera de frontend/ no se sirve nada
 
+def test_las_pantallas_llevan_csp_sin_sitios_externos_de_codigo():
+    csp = client.get("/html/login.html").headers["Content-Security-Policy"]
+    assert "script-src 'self';" in csp and "connect-src 'self';" in csp
+    assert "w3schools" not in csp and "127.0.0.1" not in csp
+    assert "frame-ancestors 'none'" in csp
+    assert client.get("/css/w3.css").status_code == 200
+    assert "Content-Security-Policy" not in client.get("/config").headers
+
+
 def test_las_pantallas_se_revalidan_y_la_api_no_se_guarda():
     r = client.get("/js/auth.js")
     assert r.headers["Cache-Control"] == "no-cache"  # se guarda, pero se pregunta si cambió
