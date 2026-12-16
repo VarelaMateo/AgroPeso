@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from models.factura_model import FacturaDB
 from models.products import Product
 from models.suppliers import Supplier
+from repository.tarifa_repository import TarifaRepository
 from models.ticket_model import EstadoTicket, TicketDB
 
 
@@ -15,8 +16,8 @@ class EstadisticasRepository:
 
     def pesadas_cerradas(self, anio: int) -> list[dict]:
         filas = self.session.execute(
-            select(TicketDB.fecha, TicketDB.hora, TicketDB.peso_neto, TicketDB.facturado,
-                   TicketDB.pagado, TicketDB.monto_pagado,
+            select(TicketDB.fecha, TicketDB.hora, TicketDB.peso_neto, TicketDB.peso_bruto, TicketDB.facturado,
+                   TicketDB.pagado, TicketDB.monto_pagado, TicketDB.precio,
                    Supplier.name.label("proveedor"), Product.name.label("producto"))
             .join(Supplier, TicketDB.supplier_id == Supplier.id)
             .outerjoin(Product, TicketDB.product_id == Product.id)
@@ -30,6 +31,9 @@ class EstadisticasRepository:
             .where(FacturaDB.anulada.is_(False), extract("year", FacturaDB.fecha_factura) == anio)
         ).mappings()
         return [dict(f) for f in filas]
+
+    def tarifas(self) -> dict:
+        return TarifaRepository(self.session).obtener()
 
     def anios_con_datos(self) -> list[int]:
         anios = union(

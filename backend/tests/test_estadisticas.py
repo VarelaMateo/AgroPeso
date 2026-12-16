@@ -14,9 +14,13 @@ def teardown_function():
     app.dependency_overrides.clear()
 
 
-def pesada(fecha, kg, proveedor="Agro SA", producto="Soja", hora=time(8, 30), facturado=False, pagado=False, monto=None):
+TARIFA = {"normal": 17000.0, "mas_de_55": 25000.0, "mas_de_60": 35000.0, "hacienda": 21000.0}
+
+
+def pesada(fecha, kg, proveedor="Agro SA", producto="Soja", hora=time(8, 30), facturado=False, pagado=False, monto=None,
+           bruto=40000, precio=None):
     return {"fecha": fecha, "hora": hora, "peso_neto": kg, "proveedor": proveedor, "producto": producto,
-            "facturado": facturado, "pagado": pagado, "monto_pagado": monto}
+            "facturado": facturado, "pagado": pagado, "monto_pagado": monto, "peso_bruto": bruto, "precio": precio}
 
 
 class RepoFalso:
@@ -28,6 +32,9 @@ class RepoFalso:
 
     def facturas(self, anio):
         return self._facturas
+
+    def tarifas(self):
+        return TARIFA
 
     def anios_con_datos(self):
         return [2026]
@@ -64,7 +71,7 @@ def test_anio_sin_datos_da_ceros_sin_dividir_por_cero():
     r = resumen()
     assert r["kpis"] == {"kg_netos": 0, "toneladas": 0, "camiones": 0, "promedio_camiones_mes": 0,
                          "promedio_kg_camion": 0, "total_facturado": 0, "promedio_facturado_mes": 0,
-                         "pendiente_cobro": 0, "tickets_sin_facturar": 0}
+                         "total_cobrado": 0, "total_esperado": 0, "pendiente_cobro": 0, "tickets_sin_facturar": 0}
     assert len(r["meses"]) == 12 and r["top_volumen"] == [] and r["productos"] == []
 
 
@@ -81,11 +88,12 @@ def test_totales_y_promedios():
     assert k["promedio_kg_camion"] == 20000
     assert k["total_facturado"] == 1500
     assert k["promedio_facturado_mes"] == 750     # 1500 / 2 meses con facturación (feb y mar)
-    assert k["pendiente_cobro"] == 500
+    assert k["pendiente_cobro"] == 500 + 2 * 17000  # factura impaga + 2 pesadas sin facturar a precio normal
+    assert (k["total_cobrado"], k["total_esperado"]) == (1000, 1000 + 500 + 34000)
     assert k["tickets_sin_facturar"] == 2
     enero = r["meses"][0]
     assert (enero["camiones"], enero["kg_netos"], enero["promedio_kg_camion"]) == (2, 50000, 25000)
-    assert (r["meses"][1]["cobrado"], r["meses"][2]["pendiente"]) == (1000, 500)
+    assert (r["meses"][1]["cobrado"], r["meses"][2]["pendiente"]) == (1000, 500 + 17000)
     assert r["top_volumen"][0] == {"proveedor": "Agro SA", "kg_netos": 50000, "porcentaje": 83.3}
     assert r["top_viajes"] == [{"proveedor": "Agro SA", "camiones": 2}, {"proveedor": "Campo SRL", "camiones": 1}]
     assert r["productos"][1] == {"producto": "Maíz", "kg_netos": 10000, "camiones": 1, "porcentaje": 16.7}
@@ -97,6 +105,19 @@ def test_pago_aparte_suma_como_cobrado_y_no_queda_sin_facturar():
     assert r["kpis"]["total_facturado"] == 300
     assert r["kpis"]["tickets_sin_facturar"] == 0
     assert (r["meses"][3]["cobrado"], r["meses"][3]["pendiente"]) == (300, 0)
+
+
+def test_pendiente_usa_precio_predeterminado_o_el_puesto_a_mano():
+    r = resumen(pesadas=[
+        pesada(date(2026, 6, 1), 1, bruto=55000),             # no pasa de 55.000: normal
+        pesada(date(2026, 6, 2), 1, bruto=55001),             # > 55.000
+        pesada(date(2026, 6, 3), 1, bruto=60001),             # > 60.000
+        pesada(date(2026, 6, 4), 1, bruto=70000, producto="Hacienda"),  # hacienda no depende del bruto
+        pesada(date(2026, 6, 5), 1, precio=12345.5),          # a mano
+        pesada(date(2026, 6, 6), 1, facturado=True),          # va por su factura, no suma acá
+    ])
+    assert r["meses"][5]["pendiente"] == 17000 + 25000 + 35000 + 21000 + 12345.5
+    assert r["kpis"]["total_cobrado"] == 0 and r["kpis"]["total_esperado"] == r["kpis"]["pendiente_cobro"]
 
 
 def test_pesada_sin_producto():
@@ -127,3 +148,28 @@ def test_repositorio_contra_la_base(session, proveedor, producto):
     assert len(pesadas) == 1 and pesadas[0]["proveedor"] == proveedor.name and pesadas[0]["producto"] == producto.name
     assert [f["total"] for f in repo.facturas(2031)] == [10]
     assert {2030, 2031} <= set(repo.anios_con_datos())
+
+
+def test_tarifas_y_precio_a_mano_contra_la_base(session, proveedor, producto):
+    from models.ticket_model import TicketDB
+    from repository.tarifa_repository import TarifaRepository
+    from repository.ticket_repository import TicketRepository
+    from services.ticket_service import TicketService
+
+    repo = TarifaRepository(session)
+    nuevas = {"normal": 18000.0, "mas_de_55": 26000.0, "mas_de_60": 36000.0, "hacienda": 22000.0}
+    assert repo.guardar(nuevas) == nuevas
+    ticket = TicketDB(chofer="x", supplier_id=proveedor.id, product_id=producto.id, peso_tara=1000,
+                      fecha=date(2031, 6, 1), peso_bruto=3000, peso_neto=2000, estado="cerrado")
+    session.add(ticket)
+    session.commit()
+    servicio = TicketService(TicketRepository(session), None, None)
+    assert servicio.fijar_precio(ticket.id, 19999.999).precio == 20000
+    assert servicio.fijar_precio(ticket.id, None).precio is None
+
+
+def test_tarifas_solo_admin():
+    assert client.get("/tarifas/").status_code == 401
+    app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="e", rol=Rol.EMPLEADO)
+    assert client.put("/tarifas/", json={"normal": 1, "mas_de_55": 1, "mas_de_60": 1, "hacienda": 1}).status_code == 403
+    assert client.patch("/tickets/1/precio", json={"precio": 100}).status_code == 403

@@ -78,6 +78,13 @@ class TicketResponse(TicketBase):
     pagado: bool = False
     metodo_pago: Optional[str] = None
     monto_pagado: Optional[float] = None
+    precio: Optional[float] = None
+
+class TicketPrecio(BaseModel):
+    """Precio a mano de una pesada; null vuelve a la tarifa predeterminada."""
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"precio": 20000}})
+
+    precio: Optional[float] = Field(gt=0, le=9_999_999_999.99)  # entra en Numeric(12, 2)
 
 class TicketPago(BaseModel):
     """Pagar por separado una pesada que no se factura (o volverla a pendiente)."""
