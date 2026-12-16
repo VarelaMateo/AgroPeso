@@ -3,6 +3,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from schemas.dinero import Monto, Pesos
+
 MetodoPago = Literal["Efectivo", "Transferencia", "Cheque", "E-Cheq", "Cuenta Corriente"]
 
 
@@ -32,7 +34,7 @@ class FacturaCreate(BaseModel):
     fecha_factura: date
     fecha_desde: date
     fecha_hasta: date
-    total: float = Field(gt=0, le=9_999_999_999.99)  # entra en Numeric(12, 2)
+    total: Monto
     pagado: bool = False
     metodo_pago: Optional[MetodoPago] = None
 
@@ -40,7 +42,6 @@ class FacturaCreate(BaseModel):
     def validar(self):
         if self.fecha_desde > self.fecha_hasta:
             raise ValueError("fecha_desde no puede ser posterior a fecha_hasta")
-        self.total = round(self.total, 2)
         return _validar_pago(self)
 
 
@@ -65,7 +66,7 @@ class FacturaResponse(BaseModel):
     fecha_factura: date
     fecha_desde: date
     fecha_hasta: date
-    total: float
+    total: Pesos
     pagado: bool
     metodo_pago: Optional[str] = None
     cantidad_tickets: int
