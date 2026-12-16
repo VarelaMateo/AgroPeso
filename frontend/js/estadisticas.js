@@ -1,0 +1,246 @@
+// estadisticas.js: volumen, rankings y facturación del año (solo admin)
+
+const API_ESTADISTICAS = `${API_BASE}/estadisticas/`;
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
+               "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const COLORES = { verde: "#8bc34a", azul: "#2196f3", ambar: "#ffb300", texto: "#e8ebe9",
+                  suave: "#9aa39e", grilla: "#2d3230" };
+const PALETA = ["#8bc34a", "#2196f3", "#ffb300", "#ab47bc", "#26a69a", "#ef5350", "#8d6e63", "#78909c"];
+
+// Guardia de rol (obtenerSesion, borrarToken, fetchConToken y cerrarSesion vienen de auth.js)
+const sesion = obtenerSesion();
+if (sesion === null || sesion.rol !== "admin") {
+    borrarToken();
+    location.replace("login.html");
+}
+
+const $ = (id) => document.getElementById(id);
+const selectorAnio = $("anio");
+const mensaje = $("mensaje");
+const graficos = {};   // id del canvas -> instancia de Chart, para destruirla al cambiar de año
+let ultimoPedido = 0;  // si se cambia de año rápido, se descartan las respuestas viejas
+
+const kilos = (v) => `${Math.round(v).toLocaleString("es-AR")} kg`;
+const toneladas = (kg) => (kg / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 });
+const pesos = (v) => `$ ${v.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const numero = (v) => v.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+
+Chart.defaults.color = COLORES.suave;
+Chart.defaults.borderColor = COLORES.grilla;
+Chart.defaults.font.family = "Poppins, sans-serif";
+Chart.defaults.maintainAspectRatio = false;
+
+function mostrarMensaje(texto, tipo) {
+    mensaje.textContent = texto;
+    mensaje.className = `aviso ${tipo === "ok" ? "aviso-ok" : "aviso-error"}`;
+    mensaje.style.display = texto ? "block" : "none";
+}
+
+function celda(texto, clase) {
+    const td = document.createElement("td");
+    td.textContent = texto;
+    if (clase) td.className = clase;
+    return td;
+}
+
+// Selector de año: los años con datos más el actual y el elegido
+
+function llenarAnios(anios, elegido) {
+    const lista = [...new Set([new Date().getFullYear(), elegido, ...anios])].sort((a, b) => b - a);
+    selectorAnio.replaceChildren(...lista.map((anio) => {
+        const opcion = document.createElement("option");
+        opcion.value = anio;
+        opcion.textContent = anio;
+        opcion.selected = anio === elegido;
+        return opcion;
+    }));
+}
+
+// Tarjetas de indicadores
+
+function tarjetaKpi(titulo, valor, detalle) {
+    const tarjeta = document.createElement("div");
+    tarjeta.className = "tarjeta";
+    const partes = [["kpi-titulo", titulo], ["kpi-valor", valor], ["kpi-detalle", detalle]];
+    tarjeta.append(...partes.map(([clase, texto]) => {
+        const div = document.createElement("div");
+        div.className = clase;
+        div.textContent = texto;
+        return div;
+    }));
+    return tarjeta;
+}
+
+function pintarKpis(k) {
+    $("kpis").replaceChildren(
+        tarjetaKpi("Volumen operado", `${toneladas(k.kg_netos)} tn`, `Media: ${kilos(k.promedio_kg_camion)} por camión`),
+        tarjetaKpi("Flujo de camiones", numero(k.camiones), `Media: ${numero(k.promedio_camiones_mes)} camiones por mes`),
+        tarjetaKpi("Facturación anual", pesos(k.total_facturado), `Media: ${pesos(k.promedio_facturado_mes)} por mes`),
+        tarjetaKpi("Pendiente de liquidar", pesos(k.pendiente_cobro),
+                   `${numero(k.tickets_sin_facturar)} pesadas cerradas sin facturar`),
+    );
+}
+
+// Gráficos
+
+function dibujar(id, config) {
+    graficos[id]?.destroy();
+    graficos[id] = new Chart($(id), config);
+}
+
+function destruirGraficos() {
+    for (const id of Object.keys(graficos)) {
+        graficos[id].destroy();
+        delete graficos[id];
+    }
+}
+
+const ejeSinGrilla = { grid: { display: false } };
+
+function barrasHorizontales(id, etiquetas, valores, color, formato) {
+    dibujar(id, {
+        type: "bar",
+        data: { labels: etiquetas, datasets: [{ data: valores, backgroundColor: color, borderRadius: 4 }] },
+        options: {
+            indexAxis: "y",
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => formato(c.raw, c.dataIndex) } } },
+            scales: { y: ejeSinGrilla },
+        },
+    });
+}
+
+function pintarGraficos(datos) {
+    const meses = datos.meses;
+    const cortos = MESES.map((m) => m.slice(0, 3));
+
+    dibujar("g-carga", {
+        data: {
+            labels: cortos,
+            datasets: [
+                { type: "bar", label: "Toneladas netas", data: meses.map((m) => m.kg_netos / 1000),
+                  backgroundColor: COLORES.verde, borderRadius: 4, yAxisID: "y", order: 2 },
+                { type: "line", label: "Camiones", data: meses.map((m) => m.camiones),
+                  borderColor: COLORES.azul, backgroundColor: COLORES.azul, cubicInterpolationMode: "monotone", yAxisID: "y1", order: 1 },
+            ],
+        },
+        options: {
+            interaction: { mode: "index", intersect: false },
+            scales: {
+                x: ejeSinGrilla,
+                y: { beginAtZero: true, title: { display: true, text: "tn" } },
+                y1: { beginAtZero: true, position: "right", grid: { display: false },
+                      ticks: { precision: 0 }, title: { display: true, text: "camiones" } },
+            },
+        },
+    });
+
+    dibujar("g-facturacion", {
+        type: "bar",
+        data: {
+            labels: cortos,
+            datasets: [
+                { label: "Cobrado", data: meses.map((m) => m.cobrado), backgroundColor: COLORES.verde },
+                { label: "Pendiente", data: meses.map((m) => m.pendiente), backgroundColor: COLORES.ambar },
+            ],
+        },
+        options: {
+            interaction: { mode: "index", intersect: false },
+            plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${pesos(c.raw)}` } } },
+            scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true } },
+        },
+    });
+
+    barrasHorizontales("g-top-volumen", datos.top_volumen.map((p) => p.proveedor),
+        datos.top_volumen.map((p) => p.kg_netos / 1000), COLORES.verde, (tn, i) => `${numero(tn)} tn (${numero(datos.top_volumen[i].porcentaje)} %)`);
+    barrasHorizontales("g-top-viajes", datos.top_viajes.map((p) => p.proveedor),
+        datos.top_viajes.map((p) => p.camiones), COLORES.azul, (c) => `${numero(c)} camiones`);
+
+    dibujar("g-productos", {
+        type: "doughnut",
+        data: {
+            labels: datos.productos.map((p) => p.producto),
+            datasets: [{ data: datos.productos.map((p) => p.kg_netos / 1000),
+                         backgroundColor: datos.productos.map((_, i) => PALETA[i % PALETA.length]),
+                         borderColor: "#1d201f" }],
+        },
+        options: {
+            plugins: {
+                legend: { position: "bottom", labels: { color: COLORES.texto } },
+                tooltip: { callbacks: { label: (c) => {
+                    const p = datos.productos[c.dataIndex];
+                    return `${numero(c.raw)} tn (${numero(p.porcentaje)} %) · ${numero(p.camiones)} camiones`;
+                } } },
+            },
+        },
+    });
+
+    dibujar("g-horas", {
+        type: "bar",
+        data: {
+            labels: datos.franja_horaria.map((_, h) => `${String(h).padStart(2, "0")}h`),
+            datasets: [{ label: "Camiones", data: datos.franja_horaria, backgroundColor: COLORES.verde, borderRadius: 4 }],
+        },
+        options: { plugins: { legend: { display: false } }, scales: { x: ejeSinGrilla, y: { ticks: { precision: 0 } } } },
+    });
+    $("ayuda-horas").textContent = datos.tickets_sin_hora
+        ? `${numero(datos.tickets_sin_hora)} pesadas viejas no tienen hora guardada y no aparecen acá.`
+        : "";
+}
+
+// Tabla resumen
+
+function filaMes(nombre, camiones, kg, promedio, facturado, cobrado) {
+    const tr = document.createElement("tr");
+    tr.append(celda(nombre), celda(numero(camiones), "numero"), celda(toneladas(kg), "numero"),
+              celda(kilos(promedio), "numero"), celda(pesos(facturado), "numero"), celda(pesos(cobrado), "numero"));
+    return tr;
+}
+
+function pintarTabla(datos) {
+    $("tabla-meses").replaceChildren(...datos.meses.map((m) =>
+        filaMes(MESES[m.mes - 1], m.camiones, m.kg_netos, m.promedio_kg_camion, m.facturado, m.cobrado)));
+    const k = datos.kpis;
+    const cobrado = datos.meses.reduce((suma, m) => suma + m.cobrado, 0);
+    $("tabla-totales").replaceChildren(
+        filaMes("TOTALES Y PROMEDIOS ANUALES", k.camiones, k.kg_netos, k.promedio_kg_camion, k.total_facturado, cobrado));
+}
+
+// Carga
+
+async function cargar(anio) {
+    const pedido = ++ultimoPedido;
+    mostrarMensaje("", "ok");
+    try {
+        const respuesta = await fetchConToken(`${API_ESTADISTICAS}?anio=${encodeURIComponent(anio)}`);
+        if (pedido !== ultimoPedido) return;
+        if (!respuesta.ok) {
+            const error = await respuesta.json().catch(() => ({}));
+            throw new Error(typeof error.detail === "string" ? error.detail : `Error ${respuesta.status}`);
+        }
+        const datos = await respuesta.json();
+        if (pedido !== ultimoPedido) return;
+
+        llenarAnios(datos.anios, datos.anio);
+        pintarKpis(datos.kpis);
+        pintarTabla(datos);
+        const vacio = datos.kpis.camiones === 0 && datos.kpis.total_facturado === 0;
+        $("panel-graficos").style.display = vacio ? "none" : "";
+        if (vacio) {
+            destruirGraficos();
+            mostrarMensaje(`No hay pesadas cerradas ni facturas en ${datos.anio}.`, "ok");
+        } else {
+            pintarGraficos(datos);
+        }
+    } catch (error) {
+        if (pedido !== ultimoPedido) return;
+        mostrarMensaje(`No se pudieron cargar las estadísticas: ${error.message}`, "error");
+    }
+}
+
+selectorAnio.addEventListener("change", () => cargar(Number(selectorAnio.value)));
+$("btn-logout").addEventListener("click", cerrarSesion);
+
+if (sesion !== null && sesion.rol === "admin") {
+    $("nombre-usuario").textContent = sesion.username;
+    cargar(new Date().getFullYear());
+}

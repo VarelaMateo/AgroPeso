@@ -1,0 +1,39 @@
+from sqlalchemy import extract, select, union
+from sqlalchemy.orm import Session
+
+from models.factura_model import FacturaDB
+from models.products import Product
+from models.suppliers import Supplier
+from models.ticket_model import EstadoTicket, TicketDB
+
+
+class EstadisticasRepository:
+    """Solo lee: trae las filas del año y el servicio hace las cuentas."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def pesadas_cerradas(self, anio: int) -> list[dict]:
+        filas = self.session.execute(
+            select(TicketDB.fecha, TicketDB.hora, TicketDB.peso_neto, TicketDB.facturado,
+                   TicketDB.pagado, TicketDB.monto_pagado,
+                   Supplier.name.label("proveedor"), Product.name.label("producto"))
+            .join(Supplier, TicketDB.supplier_id == Supplier.id)
+            .outerjoin(Product, TicketDB.product_id == Product.id)
+            .where(TicketDB.estado == EstadoTicket.CERRADO.value, extract("year", TicketDB.fecha) == anio)
+        ).mappings()
+        return [dict(f) for f in filas]
+
+    def facturas(self, anio: int) -> list[dict]:
+        filas = self.session.execute(
+            select(FacturaDB.fecha_factura, FacturaDB.total, FacturaDB.pagado)
+            .where(FacturaDB.anulada.is_(False), extract("year", FacturaDB.fecha_factura) == anio)
+        ).mappings()
+        return [dict(f) for f in filas]
+
+    def anios_con_datos(self) -> list[int]:
+        anios = union(
+            select(extract("year", TicketDB.fecha)).where(TicketDB.estado == EstadoTicket.CERRADO.value),
+            select(extract("year", FacturaDB.fecha_factura)).where(FacturaDB.anulada.is_(False)),
+        )
+        return sorted((int(a) for a in self.session.scalars(anios) if a is not None), reverse=True)
