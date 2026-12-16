@@ -32,6 +32,8 @@
     <!-- Selección del proveedor y del período -->
     <section class="tarjeta" aria-label="Proveedor y período">
       <div class="barra-filtros">
+        <!-- Dos grupos: entran en una fila o, si no hay ancho, cada uno en su renglón -->
+        <div class="barra-filtros grupo-filtros">
         <div class="filtro filtro-proveedor">
           <label for="buscar-proveedor">Proveedor (escribí para filtrar o elegí uno)</label>
           <input id="buscar-proveedor" class="campo" type="search"
@@ -49,6 +51,7 @@
         <button id="btn-generar" type="button" class="boton boton-principal" disabled
                 title="Elegí un proveedor y un rango de fechas">Generar Factura</button>
         <button id="btn-limpiar" type="button" class="boton boton-gris">Limpiar</button>
+        </div>
         <!-- Precio predeterminado de cada pesada (el mismo en todas las PCs) -->
         <form id="form-tarifas" class="barra-filtros tarifas" aria-label="Precio por pesada">
           <div class="filtro filtro-precio">
