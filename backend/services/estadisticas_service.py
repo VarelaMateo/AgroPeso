@@ -1,5 +1,6 @@
 from collections import Counter, defaultdict
 
+from models.tarifa_model import precio_predeterminado
 from repository.estadisticas_repository import EstadisticasRepository
 
 TOP = 10  # proveedores que entran en cada ranking
@@ -20,6 +21,7 @@ class EstadisticasService:
     def resumen(self, anio: int) -> dict:
         pesadas = self.repository.pesadas_cerradas(anio)
         facturas = self.repository.facturas(anio)
+        tarifa = self.repository.tarifas()
         meses = [{"mes": m, "camiones": 0, "kg_netos": 0, "facturado": 0.0, "cobrado": 0.0, "pendiente": 0.0}
                  for m in range(1, 13)]
 
@@ -46,8 +48,11 @@ class EstadisticasService:
                 monto = p["monto_pagado"] or 0
                 mes["facturado"] += monto
                 mes["cobrado"] += monto
-            elif not p["facturado"]:
+            elif not p["facturado"]:  # sin pagar ni facturar: se espera cobrarla a su precio
                 sin_facturar += 1
+                precio = p["precio"]
+                mes["pendiente"] += precio if precio is not None else precio_predeterminado(
+                    tarifa, p["peso_bruto"], p["producto"])
 
         for f in facturas:
             mes = meses[f["fecha_factura"].month - 1]
@@ -64,6 +69,8 @@ class EstadisticasService:
         facturado = round(sum(m["facturado"] for m in meses), 2)
         meses_con_camiones = sum(1 for m in meses if m["camiones"])
         meses_con_facturacion = sum(1 for m in meses if m["facturado"])
+        cobrado = round(sum(m["cobrado"] for m in meses), 2)
+        pendiente = round(sum(m["pendiente"] for m in meses), 2)
 
         return {
             "anio": anio,
@@ -76,7 +83,9 @@ class EstadisticasService:
                 "promedio_kg_camion": _promedio(kg_total, camiones),
                 "total_facturado": facturado,
                 "promedio_facturado_mes": _promedio(facturado, meses_con_facturacion),
-                "pendiente_cobro": round(sum(m["pendiente"] for m in meses), 2),
+                "total_cobrado": cobrado,
+                "total_esperado": round(cobrado + pendiente, 2),  # cobrado + todo lo que falta cobrar
+                "pendiente_cobro": pendiente,
                 "tickets_sin_facturar": sin_facturar,
             },
             "meses": meses,

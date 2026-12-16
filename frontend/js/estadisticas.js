@@ -75,9 +75,10 @@ function pintarKpis(k) {
     $("kpis").replaceChildren(
         tarjetaKpi("Volumen operado", `${toneladas(k.kg_netos)} tn`, `Media: ${kilos(k.promedio_kg_camion)} por camión`),
         tarjetaKpi("Flujo de camiones", numero(k.camiones), `Media: ${numero(k.promedio_camiones_mes)} camiones por mes`),
-        tarjetaKpi("Facturación anual", pesos(k.total_facturado), `Media: ${pesos(k.promedio_facturado_mes)} por mes`),
+        tarjetaKpi("Facturación actual", pesos(k.total_cobrado), "Lo que ya se cobró en el año"),
+        tarjetaKpi("Facturación anual esperada", pesos(k.total_esperado), "Cobrado + pendiente de liquidar"),
         tarjetaKpi("Pendiente de liquidar", pesos(k.pendiente_cobro),
-                   `${numero(k.tickets_sin_facturar)} pesadas cerradas sin facturar`),
+                   `Incluye ${numero(k.tickets_sin_facturar)} pesadas sin facturar a su precio`),
     );
 }
 

@@ -110,6 +110,9 @@
 .tema-oscuro .barra-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .tema-oscuro .filtro { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
 .tema-oscuro .filtro-proveedor { flex: 1 1 260px; max-width: 420px; }
+.tema-oscuro .tarifas { margin-left: auto; }
+.tema-oscuro .filtro-precio { min-width: 0; width: 120px; }
+.tema-oscuro .campo-precio { width: 110px; padding: 4px 10px; }
 .tema-oscuro .filtro label { font-size: 12px; padding-left: 12px; color: var(--texto-suave); }
 
 .tema-oscuro .campo {
