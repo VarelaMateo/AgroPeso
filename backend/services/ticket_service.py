@@ -131,6 +131,22 @@ class TicketService:
             raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
         return actualizado
 
+    def registrar_pago(self, ticket_id: int, pagado: bool, metodo_pago: Optional[str], monto: Optional[float]) -> Ticket:
+        """Pago por separado de una pesada cerrada que no está en una factura (la factura se paga completa)."""
+        ticket = self.obtener_ticket(ticket_id)
+        self._no_anulado(ticket)
+        if ticket.facturado:
+            raise TicketFacturadoError(f"El ticket {ticket_id} ya esta facturado: se paga con su factura")
+        if ticket.estado != EstadoTicket.CERRADO:
+            raise ReglaNegocioError(f"El ticket {ticket_id} esta abierto: solo se pagan pesadas cerradas")
+        ticket.pagado = pagado
+        ticket.metodo_pago = metodo_pago
+        ticket.monto_pagado = monto
+        actualizado = self.repository.update_ticket(ticket)
+        if actualizado is None:
+            raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
+        return actualizado
+
     def _no_anulado(self, ticket: Ticket) -> None:
         if ticket.estado == EstadoTicket.ANULADO:
             raise ReglaNegocioError(f"El ticket {ticket.id} esta anulado: no se puede modificar")

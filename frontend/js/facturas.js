@@ -41,6 +41,7 @@ let productosPorId = {};
 let facturas = [];           // ya vienen ordenadas de la más nueva a la más vieja
 let proveedorElegido = null; // { id, name } o null (vista general)
 let facturaEnAccion = null;  // la factura a pagar o anular
+let pesadaEnAccion = null;   // la pesada a pagar por separado (null: el modal de pago es de una factura)
 
 // Utilidades
 
@@ -119,7 +120,8 @@ function opcionesDeMetodo(select) {
 
 // Período y pesadas
 
-const pendienteDeFacturar = (t) => t.estado === "cerrado" && !t.facturado;
+// Una pesada pagada por separado ya no se factura
+const pendienteDeFacturar = (t) => t.estado === "cerrado" && !t.facturado && !t.pagado;
 const rangoCompleto = () => fechaDesde.value !== "" && fechaHasta.value !== "";
 const rangoInvalido = () => rangoCompleto() && fechaDesde.value > fechaHasta.value;
 
@@ -178,7 +180,7 @@ function renderizarDetalle() {
     const resumen = $("resumen-detalle");
     if (rangoInvalido()) {
         resumen.textContent = "";
-        mostrarFilaUnica(tablaDetalle, "La fecha Desde es posterior a Hasta", 7);
+        mostrarFilaUnica(tablaDetalle, "La fecha Desde es posterior a Hasta", 8);
         return;
     }
     const propios = tickets.filter((t) => t.supplier_id === proveedorElegido.id && enRango(t));
@@ -188,12 +190,13 @@ function renderizarDetalle() {
         `${pendientes.length} cerradas sin facturar · neto pendiente: ${formatoKilos(neto)}`;
     if (propios.length === 0) {
         mostrarFilaUnica(tablaDetalle, fechaDesde.value || fechaHasta.value
-            ? "No hay pesadas en ese rango de fechas" : "Este proveedor no tiene pesadas", 7);
+            ? "No hay pesadas en ese rango de fechas" : "Este proveedor no tiene pesadas", 8);
         return;
     }
     const numeroPorFactura = Object.fromEntries(facturas.map((f) => [f.id, f.numero_factura]));
     tablaDetalle.replaceChildren(...propios.map((t) => {
-        const estado = celdaCon(t.facturado ? crearCartel("Facturado", "cartel-azul") : crearCartel("No facturado", "cartel-rojo"));
+        const estado = celdaCon(t.facturado ? crearCartel("Facturado", "cartel-azul")
+            : t.pagado ? crearCartel("Pagada", "cartel-verde") : crearCartel("No facturado", "cartel-rojo"));
         if (t.estado === "abierto") estado.append(crearCartel("Abierto", "cartel-neutro"));
         const fila = document.createElement("tr");
         fila.append(
@@ -204,9 +207,23 @@ function renderizarDetalle() {
             crearCelda(formatoKilos(t.peso_neto)),
             estado,
             crearCelda(t.factura_id === null ? "—" : (numeroPorFactura[t.factura_id] ?? `#${t.factura_id}`)),
+            celdaDePago(t),
         );
         return fila;
     }));
+}
+
+// Facturada: se paga con su factura (bloqueado). Abierta: todavía no se puede pagar
+function celdaDePago(t) {
+    const celda = celdaCon();
+    celda.style.whiteSpace = "nowrap";
+    if (t.facturado) celda.textContent = "Con la factura";
+    else if (t.pagado) {
+        celda.append(`${t.metodo_pago} · $ ${formatoPesos(t.monto_pagado)} `,
+            crearBoton("Quitar pago", "boton-gris", () => quitarPagoPesada(t)));
+    } else if (t.estado === "cerrado") celda.append(crearBoton("Registrar pago", "boton-principal", () => abrirPagoPesada(t)));
+    else celda.textContent = "—";
+    return celda;
 }
 
 // Facturas (todas o las del proveedor elegido)
@@ -313,7 +330,7 @@ async function recargarTickets() {
     } catch (error) {
         console.error("Error al cargar las pesadas:", error);
         mostrarFilaUnica(proveedorElegido === null ? tablaResumen : tablaDetalle, "No se pudieron cargar las pesadas",
-            proveedorElegido === null ? 3 : 7);
+            proveedorElegido === null ? 3 : 8);
     }
 }
 
@@ -412,15 +429,49 @@ $("form-factura").addEventListener("submit", async (event) => {
 
 // Registrar pago
 
-function abrirPago(factura) {
-    facturaEnAccion = factura;
-    $("pago-titulo").textContent = `Registrar pago de ${factura.numero_factura}`;
+function abrirModalPago(titulo, conMonto) {
+    $("pago-titulo").textContent = titulo;
     $("pago-error").style.display = "none";
+    $("pago-monto-fila").style.display = conMonto ? "" : "none";
+    $("pago-monto").value = "";
     pagoMetodo.value = METODOS_DE_PAGO[0];
     modalPago.style.display = "block";
 }
 
+function abrirPago(factura) {
+    facturaEnAccion = factura;
+    pesadaEnAccion = null;
+    abrirModalPago(`Registrar pago de ${factura.numero_factura}`, false);
+}
+
+function abrirPagoPesada(t) {
+    pesadaEnAccion = t;
+    abrirModalPago(`Pago del ticket ${numeroDeTicket(t)}`, true);
+    setTimeout(() => $("pago-monto").focus(), 50);
+}
+
+async function guardarPagoPesada() {
+    const monto = Number($("pago-monto").value);
+    if (!(monto > 0)) return mostrarError($("pago-error"), "El monto tiene que ser mayor a 0");
+    const pagada = await enviar(`${API_TICKETS}${pesadaEnAccion.id}/pago`, "PATCH",
+        { pagado: true, metodo_pago: pagoMetodo.value, monto }, $("pago-error"));
+    if (pagada === null) return;
+    cerrarModal(modalPago);
+    mostrarMensaje(`Ticket ${numeroDeTicket(pagada)} pagado: $ ${formatoPesos(pagada.monto_pagado)} (${pagada.metodo_pago})`, "ok");
+    await recargarTickets();
+}
+
+async function quitarPagoPesada(t) {
+    if (!confirm(`¿Quitar el pago del ticket ${numeroDeTicket(t)}? Vuelve a quedar sin facturar.`)) return;
+    mensaje.className = "aviso aviso-error";  // si falla, enviar muestra el error en el aviso
+    const pendiente = await enviar(`${API_TICKETS}${t.id}/pago`, "PATCH", { pagado: false }, mensaje);
+    if (pendiente === null) return;
+    mostrarMensaje(`Se quitó el pago del ticket ${numeroDeTicket(pendiente)}`, "ok");
+    await recargarTickets();
+}
+
 $("pago-guardar").addEventListener("click", async () => {
+    if (pesadaEnAccion !== null) return guardarPagoPesada();
     const actualizada = await enviar(`${API_FACTURAS}${facturaEnAccion.id}/pago`, "PATCH",
         { pagado: true, metodo_pago: pagoMetodo.value }, $("pago-error"));
     if (actualizada === null) return;

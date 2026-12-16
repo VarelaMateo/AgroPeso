@@ -71,11 +71,12 @@
     <section id="vista-detalle" class="tarjeta" style="display: none;">
       <h2 class="titulo-tarjeta" id="titulo-detalle"></h2>
       <p id="resumen-detalle" class="ayuda"></p>
+      <p class="ayuda">Si se factura el período, se paga la factura completa. Una pesada sin facturar se puede pagar por separado, y ya no entra en una factura.</p>
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead>
             <tr>
-              <th>N° Ticket</th><th>Fecha y hora</th><th>Patente</th><th>Producto</th><th>Peso neto</th><th>Facturación</th><th>Factura</th>
+              <th>N° Ticket</th><th>Fecha y hora</th><th>Patente</th><th>Producto</th><th>Peso neto</th><th>Facturación</th><th>Factura</th><th>Pago</th>
             </tr>
           </thead>
           <tbody id="tabla-detalle"></tbody>
@@ -155,6 +156,10 @@
         <div class="filtro">
           <label for="pago-metodo">Método de Pago</label>
           <select id="pago-metodo" class="campo"></select>
+        </div>
+        <div id="pago-monto-fila" class="filtro">
+          <label for="pago-monto">Monto abonado ($)</label>
+          <input id="pago-monto" type="number" min="0.01" step="0.01" class="campo">
         </div>
         <p id="pago-error" class="texto-error" role="alert" style="display: none;"></p>
         <div class="acciones">
