@@ -196,7 +196,7 @@ function renderizarDetalle() {
     const numeroPorFactura = Object.fromEntries(facturas.map((f) => [f.id, f.numero_factura]));
     tablaDetalle.replaceChildren(...propios.map((t) => {
         const estado = celdaCon(t.facturado ? crearCartel("Facturado", "cartel-azul")
-            : t.pagado ? crearCartel("Pagada aparte", "cartel-verde") : crearCartel("No facturado", "cartel-rojo"));
+            : t.pagado ? crearCartel("Pagada", "cartel-verde") : crearCartel("No facturado", "cartel-rojo"));
         if (t.estado === "abierto") estado.append(crearCartel("Abierto", "cartel-neutro"));
         const fila = document.createElement("tr");
         fila.append(
@@ -207,14 +207,14 @@ function renderizarDetalle() {
             crearCelda(formatoKilos(t.peso_neto)),
             estado,
             crearCelda(t.factura_id === null ? "—" : (numeroPorFactura[t.factura_id] ?? `#${t.factura_id}`)),
-            celdaDePagoAparte(t),
+            celdaDePago(t),
         );
         return fila;
     }));
 }
 
 // Facturada: se paga con su factura (bloqueado). Abierta: todavía no se puede pagar
-function celdaDePagoAparte(t) {
+function celdaDePago(t) {
     const celda = celdaCon();
     celda.style.whiteSpace = "nowrap";
     if (t.facturado) celda.textContent = "Con la factura";
@@ -446,7 +446,7 @@ function abrirPago(factura) {
 
 function abrirPagoPesada(t) {
     pesadaEnAccion = t;
-    abrirModalPago(`Pago aparte del ticket ${numeroDeTicket(t)}`, true);
+    abrirModalPago(`Pago del ticket ${numeroDeTicket(t)}`, true);
     setTimeout(() => $("pago-monto").focus(), 50);
 }
 
@@ -457,7 +457,7 @@ async function guardarPagoPesada() {
         { pagado: true, metodo_pago: pagoMetodo.value, monto }, $("pago-error"));
     if (pagada === null) return;
     cerrarModal(modalPago);
-    mostrarMensaje(`Ticket ${numeroDeTicket(pagada)} pagado aparte: $ ${formatoPesos(pagada.monto_pagado)} (${pagada.metodo_pago})`, "ok");
+    mostrarMensaje(`Ticket ${numeroDeTicket(pagada)} pagado: $ ${formatoPesos(pagada.monto_pagado)} (${pagada.metodo_pago})`, "ok");
     await recargarTickets();
 }
 

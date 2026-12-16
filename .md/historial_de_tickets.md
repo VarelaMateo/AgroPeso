@@ -1369,7 +1369,7 @@ A veces las pesadas no se facturan y se pagan una por una. Hasta ahora solo se p
 - **Columnas en `tickets`** (migración `0007`): `pagado`, `metodo_pago` y `monto_pagado`.
 - **`PATCH /tickets/{id}/pago`** (solo admin): `{pagado, metodo_pago, monto}`. Pagada exige método y monto; `pagado: false` los borra.
 - **Reglas:** solo pesadas cerradas, no anuladas y sin facturar. Una facturada responde 409: se paga con su factura. Una pagada aparte no entra en una factura nueva (no se cobra dos veces).
-- **Pantalla de facturas:** columna *Pago aparte* en las pesadas del proveedor, con *Registrar pago* (método y monto) o *Quitar pago*. Las facturadas muestran "Con la factura".
+- **Pantalla de facturas:** columna *Pago* en las pesadas del proveedor, con *Registrar pago* (método y monto) o *Quitar pago*. Las facturadas muestran "Con la factura".
 
 ### Verificación
 
