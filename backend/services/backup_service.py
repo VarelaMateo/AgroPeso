@@ -12,6 +12,7 @@ from models.tarifa_model import TarifaDB
 from models.ticket_model import TicketCambioDB, TicketDB
 from models.user_model import UserDB
 from repository.backup_repository import BackupRepository
+from utils.hora_local import ahora as ahora_local, hoy as hoy_local
 
 # Orden de las tablas: primero las que no dependen de otras (por las claves foráneas)
 TABLAS = [Supplier.__table__, Product.__table__, UserDB.__table__, FacturaDB.__table__, TicketDB.__table__,
@@ -28,7 +29,7 @@ class BackupService:
 
     def generar_sql(self, ahora: Optional[datetime] = None) -> str:
         """Volcado completo en SQL (INSERT INTO ...) sin depender de mysqldump."""
-        ahora = ahora or datetime.now()
+        ahora = ahora or ahora_local()  # hora de Argentina: el servidor corre en UTC
         datos = {tabla.name: self.repository.leer_tabla(tabla) for tabla in TABLAS}
         dialecto = mysql.dialect()
 
@@ -63,7 +64,7 @@ class BackupService:
 
     def guardar_backup_del_dia(self, carpeta: Path, hoy: Optional[date] = None) -> Optional[Path]:
         """Escribe el backup de hoy en la carpeta si todavía no existe. Devuelve la ruta creada, o None."""
-        archivo = carpeta / nombre_de_backup(hoy or date.today())
+        archivo = carpeta / nombre_de_backup(hoy or hoy_local())
         if archivo.exists():
             return None
         carpeta.mkdir(parents=True, exist_ok=True)
@@ -75,7 +76,7 @@ class BackupService:
     @staticmethod
     def borrar_viejos(carpeta: Path, dias: int, hoy: Optional[date] = None) -> list[Path]:
         """Borra los backups con más de `dias` días. Devuelve los archivos borrados."""
-        limite = (hoy or date.today()) - timedelta(days=dias)
+        limite = (hoy or hoy_local()) - timedelta(days=dias)
         borrados = []
         for archivo in carpeta.glob("agropeso_backup_*.sql"):
             try:

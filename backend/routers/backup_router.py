@@ -1,5 +1,3 @@
-from datetime import date
-
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
@@ -8,6 +6,7 @@ from middleware.security import exigir_admin, get_current_user
 from models.user_model import UsuarioActual
 from repository.backup_repository import BackupRepository
 from services.backup_service import BackupService, nombre_de_backup
+from utils.hora_local import hoy
 
 router = APIRouter(prefix="/backup", tags=["Backup"])
 
@@ -19,5 +18,5 @@ def descargar_backup(db: Session = Depends(get_db), user: UsuarioActual = Depend
     return Response(
         content=contenido.encode("utf-8"),
         media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{nombre_de_backup(date.today())}"'},
+        headers={"Content-Disposition": f'attachment; filename="{nombre_de_backup(hoy())}"'},
     )
