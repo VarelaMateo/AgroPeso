@@ -7,7 +7,8 @@ const PAGINA_LOGIN = "login.html";
 
 // Guardia de rol. obtenerSesion, borrarToken y fetchConToken vienen de auth.js
 const sesion = obtenerSesion();
-const accesoPermitido = sesion !== null && sesion.rol === "admin";
+const accesoPermitido = sesion !== null && (sesion.rol === "admin" || sesion.rol === "empleado");
+const esEmpleado = accesoPermitido && sesion.rol === "empleado";
 
 if (!accesoPermitido) {
     borrarToken();
