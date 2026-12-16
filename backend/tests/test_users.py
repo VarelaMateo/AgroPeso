@@ -56,7 +56,7 @@ def test_rol_desconocido_es_invalido():
 from sqlalchemy.exc import IntegrityError
 
 from models.suppliers import SupplierEntity
-from schemas.user_schema import ClienteCreate
+from schemas.user_schema import ClienteCreate, EmpleadoCreate
 from services.auth_service import verify_password
 from repository.supplier_repository import SupplierRepository
 from services.user_service import UserService
@@ -82,6 +82,25 @@ def test_cliente_create_rechaza_datos_invalidos(cambios):
     datos = {"username": "berg", "password": "clave123", "supplier_id": 1, **cambios}
     with pytest.raises(ValidationError):
         ClienteCreate(**datos)
+
+
+@pytest.mark.parametrize("cambios", [
+    {"username": "ab"},                         # usuario corto
+    {"password": "12345"},                      # contraseña corta
+    {"password": "ñ" * 37},                     # supera el límite de bcrypt
+    {"password": "juanperez"},                  # igual al usuario
+    {"supplier_id": 1},                         # un empleado no tiene proveedor
+    {"rol": "admin"},                           # el rol no se puede enviar
+])
+def test_empleado_create_rechaza_datos_invalidos(cambios):
+    datos = {"username": "juanperez", "password": "clave123", **cambios}
+    with pytest.raises(ValidationError):
+        EmpleadoCreate(**datos)
+
+
+def test_empleado_create_valido():
+    datos = EmpleadoCreate(username="  juan  ", password="clave123")
+    assert datos.username == "juan"
 
 
 class UsuariosEnMemoria:

@@ -19,17 +19,16 @@ class UserCreate(BaseModel):
         return self
 
 
-class ClienteCreate(BaseModel):
-    """Lo que el admin envía para dar de alta un cliente. El rol lo fija el servidor."""
+class EmpleadoCreate(BaseModel):
+    """Lo que el admin envía para dar de alta un empleado. El rol lo fija el servidor."""
     model_config = ConfigDict(
         extra="forbid",
-        json_schema_extra={"example": {"username": "berg", "password": "clave123", "supplier_id": 1}},
+        json_schema_extra={"example": {"username": "juan", "password": "clave123"}},
     )
 
     username: str = Field(min_length=3, max_length=50)
     # La contraseña no se recorta: un espacio al final es parte de la clave
     password: str = Field(min_length=8)
-    supplier_id: int = Field(gt=0)
 
     @field_validator("username")
     @classmethod
@@ -51,6 +50,15 @@ class ClienteCreate(BaseModel):
         if self.password.strip().lower() == self.username.lower():
             raise ValueError("La contraseña no puede ser igual al usuario")
         return self
+
+
+class ClienteCreate(EmpleadoCreate):
+    """Lo que el admin envía para dar de alta un cliente: lo mismo que un empleado, más su proveedor."""
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"username": "berg", "password": "clave123", "supplier_id": 1}},
+    )
+
+    supplier_id: int = Field(gt=0)
 
 
 class CambioPassword(BaseModel):
