@@ -1438,3 +1438,15 @@ El servidor (Railway) corre en UTC: entre las 21 y las 24 hs el backup diario y 
 ### Verificación
 
 - `tests/test_backup.py`: el nombre del archivo descargado lleva la fecha de Argentina.
+
+## MejorasVentas-025: índice de tickets por fecha
+
+Todos los listados de tickets ordenan por `fecha, hora, id` y filtran por rango de fechas, pero la tabla no tenía índice: MariaDB recorría y ordenaba la tabla entera en cada página, y eso crece con cada pesada.
+
+- **Migración `0009`**: índice `ix_tickets_fecha_hora_id` en `tickets (fecha, hora, id)`, declarado también en `TicketDB.__table_args__` para que `alembic check` no lo marque.
+- Se aplica solo al arrancar la API. En una tabla grande el deploy tarda unos segundos más (una sola vez).
+
+### Verificación
+
+- `alembic upgrade head` / `downgrade -1` / `upgrade head` sin errores.
+- `EXPLAIN` del listado usa `ix_tickets_fecha_hora_id` sin *filesort*. Suite completa verde.
