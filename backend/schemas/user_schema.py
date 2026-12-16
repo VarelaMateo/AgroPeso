@@ -14,8 +14,8 @@ class UserCreate(BaseModel):
     def validar_rol_y_proveedor(self):
         if self.rol == Rol.CLIENTE and self.supplier_id is None:
             raise ValueError("Un usuario con el rol 'cliente' debe tener supplier_id")
-        if self.rol == Rol.ADMIN and self.supplier_id is not None:
-            raise ValueError("Un usuario con rol 'admin' no puede tener supplier_id")
+        if self.rol in (Rol.ADMIN, Rol.EMPLEADO) and self.supplier_id is not None:
+            raise ValueError(f"Un usuario con rol '{self.rol.value}' no puede tener supplier_id")
         return self
 
 

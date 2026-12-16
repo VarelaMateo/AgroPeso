@@ -38,6 +38,15 @@ def test_admin_con_proveedor_es_invalido():
         UserCreate(username="admin", password="secreto1", rol="admin", supplier_id=1)
 
 
+def test_empleado_con_proveedor_es_invalido():
+    with pytest.raises(ValidationError):
+        UserCreate(username="empleado1", password="secreto1", rol="empleado", supplier_id=1)
+
+
+def test_empleado_sin_proveedor_es_valido():
+    assert UserCreate(username="empleado1", password="secreto1", rol="empleado").rol == "empleado"
+
+
 def test_rol_desconocido_es_invalido():
     with pytest.raises(ValidationError):
         UserCreate(username="x1x", password="secreto1", rol="superman")
