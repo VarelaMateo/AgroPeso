@@ -124,6 +124,9 @@
       <button id="btn-clave" type="button" class="w3-button w3-light-grey w3-round-xxlarge">
         Cambiar contraseña
       </button>
+      <button id="btn-empleado" type="button" class="w3-button w3-light-grey w3-round-xxlarge">
+        Dar de alta empleado
+      </button>
       <button id="btn-logout" type="button" class="w3-button w3-light-green w3-round-xxlarge">
         Cerrar sesión
       </button>
@@ -312,6 +315,50 @@
         <div class="w3-right">
           <button type="button" id="modal-cancelar" class="w3-button w3-round w3-light-grey">Cancelar</button>
           <button type="submit" id="modal-aceptar" class="w3-button w3-round w3-green">Aceptar</button>
+        </div>
+        <div class="w3-clear"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de alta de empleado: como el de clientes, sin proveedor -->
+  <div id="modal-empleado" class="w3-modal">
+    <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 420px;">
+      <header class="w3-container w3-green">
+        <h3>Dar de alta empleado</h3>
+      </header>
+      <div class="w3-bar w3-light-grey">
+        <button type="button" id="empleado-modo-guardar" class="w3-bar-item w3-button w3-half" aria-pressed="true">Modificar/Agregar</button>
+        <button type="button" id="empleado-modo-eliminar" class="w3-bar-item w3-button w3-half" aria-pressed="false">Eliminar</button>
+      </div>
+      <div class="w3-container w3-padding-small">
+        <p class="w3-small w3-text-grey" style="margin: 4px 0;">Empleados cargados (tocá uno para completar el formulario)</p>
+        <div style="max-height: 180px; overflow: auto;">
+          <table class="w3-table w3-bordered w3-hoverable w3-small">
+            <thead><tr class="w3-text-green"><th>Usuario</th><th>Estado</th></tr></thead>
+            <tbody id="lista-empleados"></tbody>
+          </table>
+        </div>
+      </div>
+      <form id="form-empleado" class="w3-container w3-padding-16" novalidate>
+        <p>
+          <label for="empleado-username" class="w3-text-grey">Usuario</label>
+          <input id="empleado-username" class="w3-input w3-border w3-round" maxlength="50" autocomplete="off">
+        </p>
+        <div id="empleado-claves">
+        <p>
+          <label for="empleado-password" class="w3-text-grey">Contraseña <small>(mínimo 8 caracteres)</small></label>
+          <input id="empleado-password" type="password" class="w3-input w3-border w3-round" autocomplete="new-password">
+        </p>
+        <p>
+          <label for="empleado-password2" class="w3-text-grey">Repetir contraseña</label>
+          <input id="empleado-password2" type="password" class="w3-input w3-border w3-round" autocomplete="new-password">
+        </p>
+        </div>
+        <p id="empleado-error" class="w3-text-red w3-small" style="display: none;"></p>
+        <div class="w3-right">
+          <button type="button" id="empleado-cancelar" class="w3-button w3-round w3-light-grey">Cancelar</button>
+          <button type="submit" id="empleado-guardar" class="w3-button w3-round w3-green">Crear empleado</button>
         </div>
         <div class="w3-clear"></div>
       </form>
