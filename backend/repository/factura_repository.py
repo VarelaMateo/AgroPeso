@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from models.factura_model import Factura, FacturaDB
 from models.ticket_model import EstadoTicket, TicketDB
-from utils.exceptions import FacturaDuplicadaError
+from utils.exceptions import FacturaDesactualizadaError, FacturaDuplicadaError
 
 
 class FacturaRepository:
@@ -25,7 +25,8 @@ class FacturaRepository:
 
     def crear_factura(self, factura: Factura) -> Optional[Factura]:
         """Crea la factura y le asigna las pesadas cerradas, sin facturar y sin pagar por separado del proveedor en el período,
-        todo en una sola transacción. Si no había pesadas para facturar, no guarda nada y devuelve None."""
+        todo en una sola transacción. Si no había pesadas para facturar, no guarda nada y devuelve None;
+        si no son tantas como factura.cantidad_tickets (con las que se calculó el total), no guarda nada y lanza error."""
         factura_db = FacturaDB(
             numero_factura=factura.numero_factura, supplier_id=factura.supplier_id,
             fecha_factura=factura.fecha_factura, fecha_desde=factura.fecha_desde,
@@ -53,6 +54,12 @@ class FacturaRepository:
         if asignadas == 0:
             self.session.rollback()
             return None
+        if asignadas != factura.cantidad_tickets:
+            # Se cargó, pagó o anuló una pesada del período desde que se calculó el total
+            self.session.rollback()
+            raise FacturaDesactualizadaError(
+                f"El período tiene {asignadas} pesadas para facturar y el total se calculó con "
+                f"{factura.cantidad_tickets}: recargá la pantalla y volvé a generar la factura")
         self.session.commit()
         return self.get_factura_by_id(factura_db.id)
 
