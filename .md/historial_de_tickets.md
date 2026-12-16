@@ -1500,3 +1500,17 @@ El middleware ponía `Cache-Control: no-store` también en HTML, JS, CSS e imág
 ### Verificación
 
 - Sin cambios de código; suite completa verde.
+
+## MejorasVentas-032: el token de sesión pasa a una cookie HttpOnly
+
+Antes el JWT se guardaba en `localStorage`: cualquier script inyectado (XSS) podía leerlo y llevárselo.
+
+- `POST /auth/login` además deja el token en la cookie `access_token`: `HttpOnly` (JS no la ve), `SameSite=Strict` (otro sitio no puede usarla: CSRF) y `Secure` cuando el pedido llega por https (Railway). Dura lo mismo que el token.
+- `get_current_user` toma el header `Authorization` si viene (`/docs`, tests, otros clientes) y si no la cookie.
+- Nuevo `POST /auth/logout`: borra la cookie (JS no puede porque es HttpOnly).
+- `auth.js`: ya no guarda el token. En `localStorage` queda solo el payload (usuario, rol, `supplier_id`, vencimiento) para elegir la pantalla; los permisos los sigue decidiendo el servidor. Al cargar borra el `access_token` que dejaban las versiones anteriores.
+- La API se usa siempre desde el mismo origen que sirve las pantallas: se quita el modo Live Server (puerto 5500 → `127.0.0.1:8000`), porque la cookie no viaja entre sitios distintos.
+
+### Verificación
+
+- `tests/test_seguridad.py`: el login deja la cookie `HttpOnly` + `SameSite=Strict`, con ella sola se lista `/tickets/`, y después del logout responde 401.

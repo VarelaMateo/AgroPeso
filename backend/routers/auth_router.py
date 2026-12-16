@@ -1,12 +1,13 @@
 import math
+import os
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from config.database import get_db
-from middleware.security import get_current_user
+from middleware.security import COOKIE_TOKEN, get_current_user
 from models.user_model import Rol, UsuarioActual
 from repository.supplier_repository import SupplierRepository
 from repository.user_repository import UserRepository
@@ -57,7 +58,7 @@ def _registrar_fallo(repo: UserRepository, clave: str) -> None:
 
 
 @router.post("/login")
-def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(request: Request, response: Response, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     repo = UserRepository(db)
     clave = _clave(request, form.username)
     _frenar_si_corresponde(repo, clave)
@@ -79,7 +80,22 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
          "supplier_id": user.supplier_id}
     )
 
+    # Las pantallas usan la cookie: HttpOnly para que un script inyectado (XSS) no pueda leer el token.
+    # El JSON sigue para /docs y otros clientes de la API, que mandan el header Authorization
+    response.set_cookie(
+        COOKIE_TOKEN, token,
+        max_age=int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")) * 60,
+        httponly=True,
+        secure=request.url.scheme == "https",  # en Railway llega https por el proxy (FORWARDED_ALLOW_IPS)
+        samesite="strict",  # otro sitio no puede usar la sesión (CSRF)
+    )
     return {"access_token": token, "token_type": "bearer"}
+
+
+@router.post("/logout", status_code=204)
+def logout(response: Response):
+    # La cookie es HttpOnly: el navegador no la puede borrar desde JS
+    response.delete_cookie(COOKIE_TOKEN, httponly=True, samesite="strict")
 
 
 @router.put("/password", status_code=204)

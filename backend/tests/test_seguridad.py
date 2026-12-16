@@ -92,6 +92,20 @@ def test_clave_demasiado_larga_no_se_hashea(monkeypatch):
     assert auth_service.authenticate_user(None, "admin", "x" * 1000) is None
 
 
+def test_login_deja_el_token_en_cookie_httponly_y_logout_la_borra(session):
+    app.dependency_overrides[get_db] = lambda: session
+    UserRepository(session).create_user(
+        User(username="cookie_test", password_hash=auth_service.get_password_hash("clave-segura"), rol=Rol.ADMIN))
+    navegador = TestClient(app)
+    r = login("cookie_test", "clave-segura", desde=navegador)
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert "secure" not in cookie  # http (local): con Secure el navegador la descartaría
+    assert navegador.get("/tickets/").status_code == 200  # sin header Authorization, solo la cookie
+    assert navegador.post("/auth/logout").status_code == 204
+    assert navegador.get("/tickets/").status_code == 401
+
+
 # --- Cabeceras y CORS ---
 
 def test_respuestas_con_cabeceras_de_seguridad():

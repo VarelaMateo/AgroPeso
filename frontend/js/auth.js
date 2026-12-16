@@ -1,34 +1,34 @@
-// auth.js: manejo de sesión (JWT) compartido por todas las pantallas.
+// auth.js: manejo de sesión compartido por todas las pantallas.
 // En login.html además maneja el envío del formulario.
 
-// La sirve el backend de cada báscula (Railway o uvicorn local): la API está en el mismo origen.
-// Con Live Server (puerto 5500) o el archivo abierto a mano, usa la API local.
-const SERVIDA_APARTE = location.protocol === "file:" || location.port === "5500";
-const API_BASE = SERVIDA_APARTE ? "http://127.0.0.1:8000" : location.origin;
-const TOKEN_KEY = "access_token";
+// El backend de cada báscula (Railway o uvicorn local) sirve las pantallas y la API en el mismo origen:
+// la cookie de sesión solo viaja ahí (SameSite=Strict)
+const API_BASE = location.origin;
+const SESION_KEY = "sesion";
 const PAGINAS_POR_ROL = {
     admin: "admin.html",
     empleado: "admin.html", // misma pantalla; el servidor le deja solo crear y cerrar tickets
     cliente: "cliente.html"
 }
 
-// Token en localStorage
+// El token vive en una cookie HttpOnly que JS no puede leer (un XSS no lo roba).
+// Acá solo se guardan los datos del payload (usuario, rol, vencimiento) para elegir la pantalla.
+localStorage.removeItem("access_token"); // token de versiones anteriores
 
-function guardarToken(token) {
-    localStorage.setItem(TOKEN_KEY, token);
-}
-
-function obtenerToken() {
-    return localStorage.getItem(TOKEN_KEY);
+function guardarSesion(payload) {
+    localStorage.setItem(SESION_KEY, JSON.stringify(payload));
 }
 
 function borrarToken(){
-    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(SESION_KEY);
 }
 
 function cerrarSesion(){
     borrarToken();
-    window.location.href = "login.html";
+    // El servidor borra la cookie; se vuelve al login aunque falle
+    fetch(`${API_BASE}/auth/logout`, { method: "POST", keepalive: true })
+        .catch(() => {})
+        .finally(() => { window.location.href = "login.html"; });
 }
 
 // Lectura del payload del JWT
@@ -52,31 +52,23 @@ function paginaSegunRol(rol){
 
 // Devuelve el payload del token si existe y no venció; si no, null
 function obtenerSesion() {
-    const token = obtenerToken();
-    if (!token) return null;
-    const payload = decodificarPayLoad(token);
+    let payload = null;
+    try { payload = JSON.parse(localStorage.getItem(SESION_KEY)); } catch (_) { /* dato roto: sin sesión */ }
     if (!payload || payload.exp * 1000 < Date.now()) return null;
     return payload;
 }
 
 // --- Helper de peticiones autenticadas ---
-// Agrega el header Authorization. Si no hay token o la API responde 401
+// La cookie de sesión la manda el navegador solo. Si no hay sesión o la API responde 401
 // (token inválido o vencido), borra la sesión y vuelve al login.
 
 async function fetchConToken(url, opciones = {}) {
-    const token = obtenerToken();
-    if (!token) {
+    if (!obtenerSesion()) {
         cerrarSesion();
         throw new Error("No hay sesion iniciada");
     }
 
-    const respuesta = await fetch(url, {
-        ...opciones,
-        headers: {
-            ...(opciones.headers || {}),
-            Authorization: `Bearer ${token}`,
-        },
-    });
+    const respuesta = await fetch(url, opciones);
 
     if (respuesta.status === 401){
         cerrarSesion();
@@ -100,14 +92,11 @@ if (formLogin) {
         mensaje.style.display = "block";
     }
 
-    const tokenExistente = obtenerToken();
-    if (tokenExistente){
-        const destino = paginaSegunRol(obtenerSesion()?.rol);
-        if (destino){
-            window.location.href = destino;
-        } else {
-            borrarToken()
-        }
+    const destinoExistente = paginaSegunRol(obtenerSesion()?.rol);
+    if (destinoExistente){
+        window.location.href = destinoExistente;
+    } else {
+        borrarToken();
     }
     
     formLogin.addEventListener("submit", async (event) => {
@@ -138,15 +127,15 @@ if (formLogin) {
             }
 
             const datos = await respuesta.json();
-            const rol = decodificarPayLoad(datos.access_token)?.rol;
-            const destino = paginaSegunRol(rol);
+            const payload = decodificarPayLoad(datos.access_token);
+            const destino = paginaSegunRol(payload?.rol);
 
             if (!destino) {
                 mostrarError("El usuario tiene un rol desconocido");
                 return;
             }
 
-            guardarToken(datos.access_token);
+            guardarSesion(payload);
             window.location.href = destino;
         } catch (error) {
             console.error("Error al iniciar sesión:", error);

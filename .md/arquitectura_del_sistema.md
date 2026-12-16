@@ -91,7 +91,7 @@ El frontend se separa en vistas por rol; no se ocultan botones en una misma pant
 | `exportar.js` | Compartido por admin y cliente: filtros combinables (`coincideConFiltros`) y exportación a CSV para Excel |
 
 ```text
-login.html → POST /auth/login → token en localStorage → admin.html (guardia de rol) → fetchConToken → API
+login.html → POST /auth/login → token en cookie HttpOnly (rol y vencimiento en localStorage) → admin.html (guardia de rol) → fetchConToken → API
 ```
 
 * La guardia del frontend (`obtenerSesion()` + rol) solo decide qué pantalla mostrar. La autorización real es del backend (`exigir_admin` y el filtrado por `UsuarioActual`).

@@ -78,7 +78,7 @@ Reemplaza todos los campos editables: hay que mandar el ticket completo, no solo
 ---
 #### Autorización y Permisos en Tickets
 
-Todos los endpoints de `/tickets` requieren enviar el token JWT en el encabezado `Authorization: Bearer <token>`.
+Todos los endpoints de `/tickets` requieren el token JWT: en el encabezado `Authorization: Bearer <token>` o en la cookie `access_token` que deja el login (la usan las pantallas).
 
 | Endpoint | Admin | Cliente | Sin token |
 |---|---|---|---|
@@ -346,7 +346,8 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 | Método | Ruta | Descripción | Entrada | Respuesta |
 |---|---|---|---|---|
-| POST | `/auth/login` | Inicia sesión y emite un token JWT | `application/x-www-form-urlencoded` (`username`, `password`) | `{"access_token": "...", "token_type": "bearer"}` (200) |
+| POST | `/auth/login` | Inicia sesión y emite un token JWT | `application/x-www-form-urlencoded` (`username`, `password`) | `{"access_token": "...", "token_type": "bearer"}` (200) y cookie `access_token` (HttpOnly, SameSite=Strict) |
+| POST | `/auth/logout` | Borra la cookie de sesión | — | 204 |
 
 #### Detalles del Token y Respuestas
 
