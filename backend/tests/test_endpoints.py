@@ -543,3 +543,24 @@ def test_cliente_ve_el_motivo_pero_no_quien_anulo(session, proveedor):
     como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=proveedor.id))
     for visto in (client.get(f"/tickets/{ticket['id']}").json(), client.get("/tickets/").json()[0]):
         assert (visto["motivo_anulacion"], visto["anulado_por"]) == ("Pesada duplicada", None)
+
+
+# --- MejorasVentas-014: el empleado carga y cierra tickets, nada más ---
+
+from fastapi import HTTPException
+import pytest
+
+from middleware.security import exigir_operador
+
+EMPLEADO = UsuarioActual(username="empleado_test", rol=Rol.EMPLEADO)
+
+
+@pytest.mark.parametrize("rol", [Rol.ADMIN, Rol.EMPLEADO])
+def test_exigir_operador_deja_pasar_a_admin_y_empleado(rol):
+    exigir_operador(UsuarioActual(username="x", rol=rol))
+
+
+def test_exigir_operador_rechaza_al_cliente():
+    with pytest.raises(HTTPException) as e:
+        exigir_operador(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    assert e.value.status_code == 403

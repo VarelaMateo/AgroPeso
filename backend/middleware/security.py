@@ -32,3 +32,11 @@ def exigir_admin(user: UsuarioActual) -> None:
             status_code = status.HTTP_403_FORBIDDEN,
             detail = "No tienes permisos para esta accion",
         )   
+
+# Admin y empleado: cargar y cerrar tickets. Todo lo demás sigue siendo solo del admin (exigir_admin)
+def exigir_operador(user: UsuarioActual) -> None:
+    if user.rol not in (Rol.ADMIN, Rol.EMPLEADO):
+        raise HTTPException(
+            status_code = status.HTTP_403_FORBIDDEN,
+            detail = "No tienes permisos para esta accion",
+        )
