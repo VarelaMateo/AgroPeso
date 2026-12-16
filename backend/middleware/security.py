@@ -1,5 +1,5 @@
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -8,14 +8,19 @@ from models.user_model import Rol, UsuarioActual
 from repository.user_repository import UserRepository
 from services.auth_service import decode_access_token
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl = "/auth/login")
+COOKIE_TOKEN = "access_token"
+# auto_error=False: si no viene el header Authorization se busca la cookie que deja el login
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl = "/auth/login", auto_error = False)
 
-def  get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> UsuarioActual:
+def  get_current_user(request: Request, token: str | None = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> UsuarioActual:
     no_autorizado = HTTPException(
         status_code = status.HTTP_401_UNAUTHORIZED,
         detail = "Token invalido o vencido",
         headers = {"WWW-Authenticate": "Bearer"}
     )
+    token = token or request.cookies.get(COOKIE_TOKEN)
+    if not token:
+        raise no_autorizado
     try:
         username = decode_access_token(token)["username"]
     except (jwt.PyJWTError, KeyError, ValueError):

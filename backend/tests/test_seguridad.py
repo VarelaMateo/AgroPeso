@@ -92,6 +92,20 @@ def test_clave_demasiado_larga_no_se_hashea(monkeypatch):
     assert auth_service.authenticate_user(None, "admin", "x" * 1000) is None
 
 
+def test_login_deja_el_token_en_cookie_httponly_y_logout_la_borra(session):
+    app.dependency_overrides[get_db] = lambda: session
+    UserRepository(session).create_user(
+        User(username="cookie_test", password_hash=auth_service.get_password_hash("clave-segura"), rol=Rol.ADMIN))
+    navegador = TestClient(app)
+    r = login("cookie_test", "clave-segura", desde=navegador)
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert "secure" not in cookie  # http (local): con Secure el navegador la descartaría
+    assert navegador.get("/tickets/").status_code == 200  # sin header Authorization, solo la cookie
+    assert navegador.post("/auth/logout").status_code == 204
+    assert navegador.get("/tickets/").status_code == 401
+
+
 # --- Cabeceras y CORS ---
 
 def test_respuestas_con_cabeceras_de_seguridad():
@@ -151,6 +165,15 @@ def test_sirve_las_pantallas_sin_tapar_la_api():
     assert client.get("/js/auth.js").status_code == 200
     assert client.get("/tickets/").status_code == 401  # la API sigue respondiendo, no el frontend
     assert client.get("/../backend/.env").status_code == 404  # fuera de frontend/ no se sirve nada
+
+def test_las_pantallas_llevan_csp_sin_sitios_externos_de_codigo():
+    csp = client.get("/html/login.html").headers["Content-Security-Policy"]
+    assert "script-src 'self';" in csp and "connect-src 'self';" in csp
+    assert "w3schools" not in csp and "127.0.0.1" not in csp
+    assert "frame-ancestors 'none'" in csp
+    assert client.get("/css/w3.css").status_code == 200
+    assert "Content-Security-Policy" not in client.get("/config").headers
+
 
 def test_las_pantallas_se_revalidan_y_la_api_no_se_guarda():
     r = client.get("/js/auth.js")

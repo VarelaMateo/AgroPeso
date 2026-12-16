@@ -61,6 +61,21 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 ARCHIVOS_ESTATICOS = ("/html/", "/js/", "/css/", "/img/")  # carpetas de frontend/
 
+# Solo código propio: JS y CSS se sirven desde frontend/ (w3.css y Chart.js incluidos). Las fuentes de Google
+# son lo único externo. 'unsafe-inline' en estilos porque las pantallas usan atributos style
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
 
 @app.middleware("http")
 async def cabeceras_de_seguridad(request: Request, call_next):
@@ -72,6 +87,8 @@ async def cabeceras_de_seguridad(request: Request, call_next):
     # Las pantallas (HTML, JS, CSS, imágenes) no: se guardan, pero el navegador pregunta si cambiaron (304)
     estatico = request.url.path.startswith(ARCHIVOS_ESTATICOS)
     respuesta.headers.setdefault("Cache-Control", "no-cache" if estatico else "no-store")
+    if estatico:  # en la API no hace falta, y /docs carga Swagger de un CDN
+        respuesta.headers.setdefault("Content-Security-Policy", CSP)
     if EN_PRODUCCION:
         respuesta.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return respuesta
