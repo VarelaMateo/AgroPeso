@@ -151,3 +151,12 @@ def test_sirve_las_pantallas_sin_tapar_la_api():
     assert client.get("/js/auth.js").status_code == 200
     assert client.get("/tickets/").status_code == 401  # la API sigue respondiendo, no el frontend
     assert client.get("/../backend/.env").status_code == 404  # fuera de frontend/ no se sirve nada
+
+def test_las_pantallas_se_revalidan_y_la_api_no_se_guarda():
+    r = client.get("/js/auth.js")
+    assert r.headers["Cache-Control"] == "no-cache"  # se guarda, pero se pregunta si cambió
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+    # Si no cambió, el navegador recibe un 304 sin el archivo
+    assert client.get("/js/auth.js", headers={"If-None-Match": r.headers["ETag"]}).status_code == 304
+    assert client.get("/tickets/").headers["Cache-Control"] == "no-store"
+    assert client.get("/config").headers["Cache-Control"] == "no-store"

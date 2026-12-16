@@ -139,7 +139,7 @@ Desde AGROPESO-025 los paneles de admin y cliente filtran y exportan **en el nav
 
 ### Cómo probarlo a mano
 
-1. Forzar la recarga (`Ctrl + Shift + R`). Si un cambio en `exportar.js` no se ve, cerrar la pestaña y volver a abrirla: el navegador puede seguir usando la versión en caché.
+1. Recargar la página. Servidas por la API (`:8000`), las pantallas van con `Cache-Control: no-cache`: el navegador las guarda pero pregunta si cambiaron, así que un cambio se ve con una recarga normal. Con el servidor aparte (`:5500`), si no se ve, forzar con `Ctrl + Shift + R`.
 2. Exportar y abrir el `.csv` con doble clic en Excel: las columnas deben quedar separadas y la fila `TOTALES` al final.
 3. Si Excel muestra todo en una sola columna, la configuración regional usa `,` como separador de listas: abrirlo con *Datos → Desde texto/CSV* y elegir `;`.
 

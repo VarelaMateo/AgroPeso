@@ -1460,3 +1460,14 @@ Todos los listados de tickets ordenan por `fecha, hora, id` y filtran por rango 
 ### Verificación
 
 - `tests/test_estadisticas.py`: el 1/1 y el 31/12 entran, el 31/12 del año anterior y el 1/1 del siguiente no.
+
+## MejorasVentas-027: las pantallas quedan en caché del navegador
+
+El middleware ponía `Cache-Control: no-store` también en HTML, JS, CSS e imágenes: cada pantalla volvía a bajar todo (Chart.js son 200 KB y el fondo del login 3,4 MB).
+
+- Lo que está en `/html/`, `/js/`, `/css/` e `/img/` va con `no-cache`: el navegador lo guarda pero pregunta si cambió y, si no, recibe un `304` sin el archivo. Nunca se usa una versión vieja.
+- La API (todo lo demás, incluido `/config`) sigue con `no-store`.
+
+### Verificación
+
+- `tests/test_seguridad.py`: un JS lleva `no-cache` y responde `304` con su `ETag`; la API sigue con `no-store`.

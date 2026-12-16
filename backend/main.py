@@ -55,14 +55,19 @@ app.add_middleware(
 )
 
 
+ARCHIVOS_ESTATICOS = ("/html/", "/js/", "/css/", "/img/")  # carpetas de frontend/
+
+
 @app.middleware("http")
 async def cabeceras_de_seguridad(request: Request, call_next):
     respuesta = await call_next(request)
     respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
     respuesta.headers.setdefault("X-Frame-Options", "DENY")
     respuesta.headers.setdefault("Referrer-Policy", "no-referrer")
-    # Las respuestas tienen datos privados (tokens, pesadas, el backup): que no queden en cachés
-    respuesta.headers.setdefault("Cache-Control", "no-store")
+    # Las respuestas de la API tienen datos privados (tokens, pesadas, el backup): que no queden en cachés.
+    # Las pantallas (HTML, JS, CSS, imágenes) no: se guardan, pero el navegador pregunta si cambiaron (304)
+    estatico = request.url.path.startswith(ARCHIVOS_ESTATICOS)
+    respuesta.headers.setdefault("Cache-Control", "no-cache" if estatico else "no-store")
     if EN_PRODUCCION:
         respuesta.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return respuesta
