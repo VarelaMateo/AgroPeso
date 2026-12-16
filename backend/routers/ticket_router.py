@@ -14,7 +14,7 @@ from services.ticket_service import TicketService
 from utils.exceptions import (ReferenciaNoEncontradaError, ReglaNegocioError, TicketDuplicadoError, TicketFacturadoError,
                               TicketNoEncontradoError)
 
-from middleware.security import exigir_admin, get_current_user
+from middleware.security import exigir_admin, exigir_operador, get_current_user
 from models.user_model import Rol, UsuarioActual
 
 router = APIRouter(prefix="/tickets", tags=["Tickets"])
@@ -31,7 +31,7 @@ def para_el_usuario(ticket: Ticket, user: UsuarioActual) -> TicketResponse:
 
 @router.post("/", response_model=TicketResponse, status_code=201)
 def create_ticket(datos: TicketCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    exigir_admin(user)
+    exigir_operador(user)
     service = crear_servicio(db)
     ticket = Ticket(**datos.model_dump()) # esquema -> entidad pura
     #datos.model_dump() lo convierte en un diccionario, y Ticket(**...) lo desarma como argumentos con nombre para crear la entidad.
@@ -85,7 +85,7 @@ def cambios_de_ticket(ticket_id: int, db: Session = Depends(get_db), user: Usuar
 
 @router.patch("/{ticket_id}/cerrar", response_model = TicketResponse)
 def cerrar_ticket(ticket_id: int, datos: TicketClose, db: Session=Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    exigir_admin(user)
+    exigir_operador(user)
     service = crear_servicio(db)
 
     try:

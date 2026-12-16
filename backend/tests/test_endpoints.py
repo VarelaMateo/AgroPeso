@@ -564,3 +564,27 @@ def test_exigir_operador_rechaza_al_cliente():
     with pytest.raises(HTTPException) as e:
         exigir_operador(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
     assert e.value.status_code == 403
+
+
+def test_empleado_crea_y_cierra_ticket(session, proveedor):
+    como(EMPLEADO)
+    usar_sesion(session)
+    r = client.post("/tickets/", json={**TICKET, "supplier_id": proveedor.id})
+    assert r.status_code == 201
+    r = client.patch(f"/tickets/{r.json()['id']}/cerrar", json={"peso_bruto": 48260})
+    assert r.status_code == 200
+    assert r.json()["estado"] == "cerrado"
+    assert client.get("/tickets/").status_code == 200
+
+
+def test_empleado_no_puede_lo_que_es_solo_del_admin():
+    como(EMPLEADO)
+    assert client.put("/tickets/1", json=TICKET).status_code == 403
+    assert client.patch("/tickets/1/anular", json={"motivo": "cargado por error"}).status_code == 403
+    assert client.get("/tickets/1/cambios").status_code == 403
+    assert client.get("/facturas/").status_code == 403
+    assert client.post("/suppliers/", json={"name": "Berg"}).status_code == 403
+    assert client.post("/products/", json={"name": "Soja"}).status_code == 403
+    assert client.get("/users/").status_code == 403
+    assert client.post("/users/", json=CLIENTE).status_code == 403
+    assert client.get("/backup/descargar").status_code == 403
