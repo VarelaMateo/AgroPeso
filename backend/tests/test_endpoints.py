@@ -588,3 +588,11 @@ def test_empleado_no_puede_lo_que_es_solo_del_admin():
     assert client.get("/users/").status_code == 403
     assert client.post("/users/", json=CLIENTE).status_code == 403
     assert client.get("/backup/descargar").status_code == 403
+
+
+# --- MejorasVentas-015: el empleado no cambia su propia contraseña ---
+
+def test_empleado_no_puede_cambiar_su_contrasena():
+    como(EMPLEADO)
+    r = client.put("/auth/password", json={"actual": "clave123", "nueva": "otraclave1"})
+    assert r.status_code == 403
