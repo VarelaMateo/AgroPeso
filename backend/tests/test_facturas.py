@@ -215,3 +215,16 @@ def test_editar_con_datos_viejos_no_desengancha_la_pesada_de_su_factura(session,
     repo.update_ticket(leido)
     guardado = ticket(ticket_id)
     assert guardado["facturado"] is True and guardado["factura_id"] is not None
+
+
+def test_no_se_cambia_el_precio_de_una_pesada_facturada(session, proveedor):
+    admin_con_base(session)
+    t = pesada(proveedor, "2025-03-10")
+    assert client.patch(f"/tickets/{t}/precio", json={"precio": 20000}).status_code == 200
+    assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 201
+
+    r = client.patch(f"/tickets/{t}/precio", json={"precio": 1})
+    assert r.status_code == 409
+    assert "anular la factura" in r.json()["detail"]
+    assert client.patch(f"/tickets/{t}/precio", json={"precio": None}).status_code == 409
+    assert ticket(t)["precio"] == 20000

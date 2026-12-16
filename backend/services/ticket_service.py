@@ -150,6 +150,8 @@ class TicketService:
     def fijar_precio(self, ticket_id: int, precio: Optional[float]) -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
         self._no_anulado(ticket)
+        if ticket.facturado:  # la factura quedaría distinta de sus pesadas
+            raise TicketFacturadoError(f"El ticket {ticket_id} ya esta facturado: para cambiar el precio hay que anular la factura primero")
         ticket.precio = None if precio is None else round(precio, 2)
         actualizado = self.repository.update_ticket(ticket)
         if actualizado is None:
