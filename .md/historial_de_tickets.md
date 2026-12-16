@@ -1428,3 +1428,13 @@ El backup (diario y descarga del panel) no guardaba `ticket_cambios` ni `tarifas
 ### Verificación
 
 - `tests/test_facturas.py`: leer el ticket, generar la factura y después guardar la edición deja la pesada facturada (el test falla sin el arreglo).
+
+## MejorasVentas-024: los backups usan la fecha de Argentina
+
+El servidor (Railway) corre en UTC: entre las 21 y las 24 hs el backup diario y el descargado salían con la fecha de mañana, y la `fecha_generacion` del encabezado con 3 horas de más.
+
+- `BackupService` y `GET /backup/descargar` usan `hoy()` y `ahora()` de `utils/hora_local.py`, como los tickets.
+
+### Verificación
+
+- `tests/test_backup.py`: el nombre del archivo descargado lleva la fecha de Argentina.

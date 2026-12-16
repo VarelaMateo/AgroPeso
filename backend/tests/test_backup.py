@@ -7,6 +7,7 @@ from main import app
 from middleware.security import get_current_user
 from models.user_model import Rol, UsuarioActual
 from services.backup_service import BackupService, nombre_de_backup
+from utils.hora_local import hoy
 
 client = TestClient(app)  # sin "with": no arranca la tarea de respaldo automático
 
@@ -112,6 +113,6 @@ def test_admin_descarga_backup_con_todos_los_datos(session, proveedor, producto)
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/octet-stream"
     assert r.headers["content-disposition"] == \
-        f'attachment; filename="agropeso_backup_{date.today().isoformat()}.sql"'
+        f'attachment; filename="agropeso_backup_{hoy().isoformat()}.sql"'
     assert "'Proveedor de prueba'" in r.text
     assert "'Producto de prueba'" in r.text
