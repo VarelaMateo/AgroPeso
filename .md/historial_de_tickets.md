@@ -1537,3 +1537,13 @@ La pantalla calcula el total con las pesadas que tiene cargadas, pero el backend
 ### Verificación
 
 - `tests/test_facturas.py`: con 2 pesadas en el período y `cantidad_tickets: 1` responde 409, no guarda la factura y las pesadas siguen sin facturar; `cantidad_tickets: 0` da 422.
+
+## MejorasVentas-035: no se cambia el precio de una pesada facturada
+
+`PATCH /tickets/{id}/precio` no lo impedía (a diferencia de editar o anular), y la factura quedaba distinta de sus pesadas. La pantalla ya ocultaba el campo, pero la API lo aceptaba.
+
+- `TicketService.fijar_precio`: si la pesada está facturada lanza `TicketFacturadoError` → 409 ("hay que anular la factura primero").
+
+### Verificación
+
+- `tests/test_facturas.py`: después de facturar, poner precio o volver al predeterminado responde 409 y el precio no cambia.

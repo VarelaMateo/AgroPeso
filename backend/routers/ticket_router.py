@@ -132,6 +132,8 @@ def fijar_precio(ticket_id: int, datos: TicketPrecio, db: Session = Depends(get_
         return crear_servicio(db).fijar_precio(ticket_id, datos.precio)
     except TicketNoEncontradoError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except TicketFacturadoError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ReglaNegocioError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
