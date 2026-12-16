@@ -1,0 +1,129 @@
+from datetime import date, time
+
+from fastapi.testclient import TestClient
+
+from main import app
+from middleware.security import get_current_user
+from models.user_model import Rol, UsuarioActual
+from services.estadisticas_service import EstadisticasService
+
+client = TestClient(app)
+
+
+def teardown_function():
+    app.dependency_overrides.clear()
+
+
+def pesada(fecha, kg, proveedor="Agro SA", producto="Soja", hora=time(8, 30), facturado=False, pagado=False, monto=None):
+    return {"fecha": fecha, "hora": hora, "peso_neto": kg, "proveedor": proveedor, "producto": producto,
+            "facturado": facturado, "pagado": pagado, "monto_pagado": monto}
+
+
+class RepoFalso:
+    def __init__(self, pesadas, facturas):
+        self._pesadas, self._facturas = pesadas, facturas
+
+    def pesadas_cerradas(self, anio):
+        return self._pesadas
+
+    def facturas(self, anio):
+        return self._facturas
+
+    def anios_con_datos(self):
+        return [2026]
+
+
+def resumen(pesadas=(), facturas=()):
+    return EstadisticasService(RepoFalso(list(pesadas), list(facturas))).resumen(2026)
+
+
+# --- Seguridad ---
+
+def test_sin_token_responde_401():
+    assert client.get("/estadisticas/").status_code == 401
+
+
+def test_cliente_recibe_403():
+    app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
+    assert client.get("/estadisticas/?anio=2026").status_code == 403
+
+
+def test_empleado_recibe_403():
+    app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="e", rol=Rol.EMPLEADO)
+    assert client.get("/estadisticas/").status_code == 403
+
+
+def test_anio_fuera_de_rango_responde_422():
+    app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="a", rol=Rol.ADMIN)
+    assert client.get("/estadisticas/?anio=1800").status_code == 422
+
+
+# --- Cálculos ---
+
+def test_anio_sin_datos_da_ceros_sin_dividir_por_cero():
+    r = resumen()
+    assert r["kpis"] == {"kg_netos": 0, "toneladas": 0, "camiones": 0, "promedio_camiones_mes": 0,
+                         "promedio_kg_camion": 0, "total_facturado": 0, "promedio_facturado_mes": 0,
+                         "pendiente_cobro": 0, "tickets_sin_facturar": 0}
+    assert len(r["meses"]) == 12 and r["top_volumen"] == [] and r["productos"] == []
+
+
+def test_totales_y_promedios():
+    r = resumen(
+        pesadas=[pesada(date(2026, 1, 10), 30000), pesada(date(2026, 1, 11), 20000, facturado=True),
+                 pesada(date(2026, 3, 5), 10000, proveedor="Campo SRL", producto="Maíz", hora=None)],
+        facturas=[{"fecha_factura": date(2026, 2, 1), "total": 1000.0, "pagado": True},
+                  {"fecha_factura": date(2026, 3, 1), "total": 500.0, "pagado": False}])
+    k = r["kpis"]
+    assert k["kg_netos"] == 60000 and k["toneladas"] == 60
+    assert k["camiones"] == 3
+    assert k["promedio_camiones_mes"] == 1.5      # 3 camiones / 2 meses con actividad (ene y mar)
+    assert k["promedio_kg_camion"] == 20000
+    assert k["total_facturado"] == 1500
+    assert k["promedio_facturado_mes"] == 750     # 1500 / 2 meses con facturación (feb y mar)
+    assert k["pendiente_cobro"] == 500
+    assert k["tickets_sin_facturar"] == 2
+    enero = r["meses"][0]
+    assert (enero["camiones"], enero["kg_netos"], enero["promedio_kg_camion"]) == (2, 50000, 25000)
+    assert (r["meses"][1]["cobrado"], r["meses"][2]["pendiente"]) == (1000, 500)
+    assert r["top_volumen"][0] == {"proveedor": "Agro SA", "kg_netos": 50000, "porcentaje": 83.3}
+    assert r["top_viajes"] == [{"proveedor": "Agro SA", "camiones": 2}, {"proveedor": "Campo SRL", "camiones": 1}]
+    assert r["productos"][1] == {"producto": "Maíz", "kg_netos": 10000, "camiones": 1, "porcentaje": 16.7}
+    assert r["franja_horaria"][8] == 2 and r["tickets_sin_hora"] == 1
+
+
+def test_pago_aparte_suma_como_cobrado_y_no_queda_sin_facturar():
+    r = resumen(pesadas=[pesada(date(2026, 4, 2), 25000, pagado=True, monto=300.0)])
+    assert r["kpis"]["total_facturado"] == 300
+    assert r["kpis"]["tickets_sin_facturar"] == 0
+    assert (r["meses"][3]["cobrado"], r["meses"][3]["pendiente"]) == (300, 0)
+
+
+def test_pesada_sin_producto():
+    r = resumen(pesadas=[pesada(date(2026, 5, 1), 1000, producto=None)])
+    assert r["productos"][0]["producto"] == "Sin producto"
+
+
+def test_repositorio_contra_la_base(session, proveedor, producto):
+    """Solo cuenta cerradas del año y facturas no anuladas."""
+    from models.factura_model import FacturaDB
+    from models.ticket_model import TicketDB
+    from repository.estadisticas_repository import EstadisticasRepository
+
+    base = {"chofer": "x", "supplier_id": proveedor.id, "product_id": producto.id, "peso_tara": 1000}
+    session.add_all([
+        TicketDB(**base, fecha=date(2031, 6, 1), peso_bruto=3000, peso_neto=2000, estado="cerrado"),
+        TicketDB(**base, fecha=date(2031, 6, 2), estado="abierto"),
+        TicketDB(**base, fecha=date(2031, 6, 3), peso_bruto=3000, peso_neto=2000, estado="anulado"),
+        TicketDB(**base, fecha=date(2030, 6, 1), peso_bruto=3000, peso_neto=2000, estado="cerrado"),
+        FacturaDB(numero_factura="EST-1", supplier_id=proveedor.id, fecha_factura=date(2031, 7, 1),
+                  fecha_desde=date(2031, 6, 1), fecha_hasta=date(2031, 6, 30), total=10),
+        FacturaDB(numero_factura="EST-2", supplier_id=proveedor.id, fecha_factura=date(2031, 7, 2),
+                  fecha_desde=date(2031, 6, 1), fecha_hasta=date(2031, 6, 30), total=20, anulada=True),
+    ])
+    session.commit()
+    repo = EstadisticasRepository(session)
+    pesadas = repo.pesadas_cerradas(2031)
+    assert len(pesadas) == 1 and pesadas[0]["proveedor"] == proveedor.name and pesadas[0]["producto"] == producto.name
+    assert [f["total"] for f in repo.facturas(2031)] == [10]
+    assert {2030, 2031} <= set(repo.anios_con_datos())

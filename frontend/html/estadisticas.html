@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://www.w3schools.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' http://127.0.0.1:8000; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgroPeso - Estadísticas</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .grilla { display: grid; gap: 20px; }
+    .grilla-kpi { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .grilla-2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+    .grilla-3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .kpi-titulo { color: var(--texto-suave); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi-valor { font-size: 28px; font-weight: 600; color: var(--acento); margin: 6px 0 2px; }
+    .kpi-detalle { color: var(--texto-suave); font-size: 13px; }
+    .grafico { position: relative; height: 300px; }
+    .tabla .numero { text-align: right; white-space: nowrap; }
+    .tabla tfoot td { font-weight: 600; border-top: 2px solid var(--borde); }
+    .selector-anio { display: flex; align-items: center; gap: 8px; }
+    @media (max-width: 600px) { .grilla-2, .grilla-3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body class="tema-oscuro">
+
+  <header class="barra-superior">
+    <div>
+      <h1 class="marca"><span class="marca-nombre">AgroPeso</span> <span class="marca-seccion">- Estadísticas</span></h1>
+      <div class="subtitulo">
+        <span class="badge-rol">Rol: Admin</span>
+        <span id="nombre-usuario" style="text-transform: capitalize;"></span>
+      </div>
+    </div>
+    <div class="botones-barra">
+      <div class="selector-anio">
+        <label for="anio">Año</label>
+        <select id="anio" class="campo"></select>
+      </div>
+      <a href="admin.html" class="boton boton-contorno">Volver al Panel</a>
+      <button id="btn-logout" type="button" class="boton boton-principal">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main class="contenido">
+    <div id="mensaje" class="aviso" role="status" style="display: none;"></div>
+
+    <section id="kpis" class="grilla grilla-kpi" aria-label="Indicadores del año"></section>
+
+    <div id="panel-graficos">
+      <section class="grilla grilla-2">
+        <div class="tarjeta">
+          <h2 class="titulo-tarjeta">Evolución mensual de carga</h2>
+          <div class="grafico"><canvas id="g-carga" aria-label="Toneladas netas y camiones por mes" role="img"></canvas></div>
+        </div>
+        <div class="tarjeta">
+          <h2 class="titulo-tarjeta">Facturación mensual ($)</h2>
+          <div class="grafico"><canvas id="g-facturacion" aria-label="Facturación por mes, cobrado y pendiente" role="img"></canvas></div>
+        </div>
+      </section>
+
+      <section class="grilla grilla-3" style="margin-top: 20px;">
+        <div class="tarjeta">
+          <h2 class="titulo-tarjeta">Top proveedores por toneladas</h2>
+          <div class="grafico"><canvas id="g-top-volumen" aria-label="Proveedores con más toneladas" role="img"></canvas></div>
+        </div>
+        <div class="tarjeta">
+          <h2 class="titulo-tarjeta">Top empresas por camiones</h2>
+          <div class="grafico"><canvas id="g-top-viajes" aria-label="Empresas con más camiones" role="img"></canvas></div>
+        </div>
+        <div class="tarjeta">
+          <h2 class="titulo-tarjeta">Participación por producto</h2>
+          <div class="grafico"><canvas id="g-productos" aria-label="Toneladas por producto" role="img"></canvas></div>
+        </div>
+      </section>
+
+      <section class="tarjeta" style="margin-top: 20px;">
+        <h2 class="titulo-tarjeta">Camiones por hora de entrada</h2>
+        <p id="ayuda-horas" class="ayuda"></p>
+        <div class="grafico"><canvas id="g-horas" aria-label="Camiones por hora de entrada" role="img"></canvas></div>
+      </section>
+    </div>
+
+    <section class="tarjeta">
+      <h2 class="titulo-tarjeta">Resumen mensual</h2>
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Mes</th><th class="numero">Camiones</th><th class="numero">Toneladas netas</th>
+              <th class="numero">Promedio kg/camión</th><th class="numero">Total facturado ($)</th><th class="numero">Cobrado ($)</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-meses"><tr><td colspan="6" class="centrado">Cargando...</td></tr></tbody>
+          <tfoot id="tabla-totales"></tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/auth.js"></script>
+  <script src="../js/vendor/chart.umd.js"></script>
+  <script src="../js/estadisticas.js"></script>
+</body>
+</html>
