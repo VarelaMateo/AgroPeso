@@ -14,7 +14,7 @@ from services.ticket_service import TicketService
 from utils.exceptions import (ReferenciaNoEncontradaError, ReglaNegocioError, TicketDuplicadoError, TicketFacturadoError,
                               TicketNoEncontradoError)
 
-from middleware.security import exigir_admin, exigir_operador, get_current_user
+from middleware.security import exigir_operador, get_current_user
 from models.user_model import Rol, UsuarioActual
 
 router = APIRouter(prefix="/tickets", tags=["Tickets"])
@@ -74,10 +74,10 @@ def obtener_ticket(ticket_id: int, db: Session = Depends(get_db), user: UsuarioA
     except TicketNoEncontradoError as e:
         raise HTTPException(status_code = 404, detail = str(e))
 
-# Quién cambió qué en el ticket, del cambio más nuevo al más viejo (solo admin)
+# Quién cambió qué en el ticket, del cambio más nuevo al más viejo (admin y empleado)
 @router.get("/{ticket_id}/cambios", response_model=list[TicketCambioResponse])
 def cambios_de_ticket(ticket_id: int, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    exigir_admin(user)
+    exigir_operador(user)
     try:
         return crear_servicio(db).cambios_de_ticket(ticket_id)
     except TicketNoEncontradoError as e:
@@ -97,7 +97,7 @@ def cerrar_ticket(ticket_id: int, datos: TicketClose, db: Session=Depends(get_db
 
 @router.put("/{ticket_id}", response_model=TicketResponse)
 def editar_ticket(ticket_id: int, datos: TicketUpdate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    exigir_admin(user)
+    exigir_operador(user)
     service = crear_servicio(db)
 
     try:
@@ -114,7 +114,7 @@ def editar_ticket(ticket_id: int, datos: TicketUpdate, db: Session = Depends(get
 # Anula un ticket cargado por error: queda guardado (nunca se borra), pero no suma ni se factura
 @router.patch("/{ticket_id}/anular", response_model=TicketResponse)
 def anular_ticket(ticket_id: int, datos: TicketAnular, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    exigir_admin(user)
+    exigir_operador(user)
     try:
         return crear_servicio(db).anular_ticket(ticket_id, datos.motivo, user.username)
     except TicketNoEncontradoError as e:

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from config.database import get_db
-from middleware.security import exigir_admin, get_current_user
+from middleware.security import exigir_admin, exigir_operador, get_current_user
 from models.products import ProductEntity
 from models.user_model import UsuarioActual
 from repository.product_repository import ProductRepository
@@ -21,7 +21,7 @@ def listar_productos(db: Session = Depends(get_db), user: UsuarioActual = Depend
 
 @router.post("/", response_model = ProductResponse, status_code = 201)
 def crear_producto(datos: ProductCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    exigir_admin(user)
+    exigir_operador(user)
     service = ProductService(ProductRepository(db))
     producto = ProductEntity(**datos.model_dump())  # esquema -> entidad pura
     try:
