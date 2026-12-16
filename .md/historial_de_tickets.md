@@ -1525,3 +1525,13 @@ Antes el JWT se guardaba en `localStorage`: cualquier script inyectado (XSS) pod
 
 - `tests/test_seguridad.py`: el login llega con la CSP sin w3schools ni 127.0.0.1, `/css/w3.css` se sirve, `/config` sin CSP.
 - Navegador: el login se ve igual y la consola no muestra bloqueos de CSP.
+
+## MejorasVentas-035: no se cambia el precio de una pesada facturada
+
+`PATCH /tickets/{id}/precio` no lo impedía (a diferencia de editar o anular), y la factura quedaba distinta de sus pesadas. La pantalla ya ocultaba el campo, pero la API lo aceptaba.
+
+- `TicketService.fijar_precio`: si la pesada está facturada lanza `TicketFacturadoError` → 409 ("hay que anular la factura primero").
+
+### Verificación
+
+- `tests/test_facturas.py`: después de facturar, poner precio o volver al predeterminado responde 409 y el precio no cambia.
