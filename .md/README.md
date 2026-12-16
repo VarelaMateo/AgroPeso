@@ -8,7 +8,6 @@ AgroPeso/
 ├── backend/
 │   ├── config/
 │   │   └── database.py          # Conexión a MySQL: engine, SessionLocal, Base y get_db
-│   ├── controllers/             # (reservada para futuros controladores)
 │   ├── middleware/              # (reservada: JWT, logs, manejo de errores)
 │   ├── models/                  # Capa de acceso a datos y dominio
 │   │   ├── __init__.py
@@ -76,7 +75,7 @@ Cada capa de la arquitectura tiene su propia forma de ver un ticket, por eso no 
 Reglas de dependencia:
 
 - La entidad `Ticket` no importa nada de SQLAlchemy ni de Pydantic.
-- Los esquemas de Pydantic solo se usan en la capa de presentación (routers y controladores).
+- Los esquemas de Pydantic solo se usan en la capa de presentación (routers).
 - Los modelos de SQLAlchemy solo se usan dentro del repositorio.
 - La conversión entre una representación y otra la hace la capa que está en el límite: el repositorio convierte entre `Ticket` y `TicketDB`, y el router convierte entre los esquemas y `Ticket`.
 

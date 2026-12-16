@@ -1406,3 +1406,97 @@ Cada pesada tiene un precio predeterminado que se puede cambiar a mano, y estad�
 
 - `tests/test_estadisticas.py`: pendiente con cada tramo (55.000 justo es normal, 55.001 y 60.001 suben), Hacienda con bruto alto, precio a mano, facturada que no suma; tarifas y precio a mano contra la base; 401/403 para tarifas y precio.
 - Navegador: pendiente de probar con una sesión de admin.
+
+## MejorasVentas-022: el backup incluye el historial de cambios y las tarifas
+
+El backup (diario y descarga del panel) no guardaba `ticket_cambios` ni `tarifas`: al restaurar se perdía quién cambió qué en cada ticket y los precios volvían a los de la migración `0008`.
+
+- `TABLAS` de `BackupService` suma `ticket_cambios` (después de `tickets`, por la clave foránea) y `tarifas`.
+- Antes de los `INSERT` de `tarifas` va un `DELETE FROM tarifas;`: `create_table.py` ya crea la fila 1 y si no el `INSERT` chocaría.
+- Encabezado nuevo: `-- total_cambios_de_tickets`.
+
+### Verificación
+
+- `tests/test_backup.py`: el SQL incluye los cambios después de su ticket y reemplaza la fila de tarifas.
+
+## MejorasVentas-023: editar un ticket no desengancha la pesada de su factura
+
+`TicketRepository.update_ticket` guardaba `facturado` y `factura_id` con los valores leídos antes de editar. Si se generaba una factura mientras tanto, la pesada quedaba afuera de la factura (pero sumada en su total) y se podía volver a facturar.
+
+- `update_ticket` ya no escribe esos dos campos: solo los cambia `FacturaRepository` (al crear y al anular facturas).
+
+### Verificación
+
+- `tests/test_facturas.py`: leer el ticket, generar la factura y después guardar la edición deja la pesada facturada (el test falla sin el arreglo).
+
+## MejorasVentas-024: los backups usan la fecha de Argentina
+
+El servidor (Railway) corre en UTC: entre las 21 y las 24 hs el backup diario y el descargado salían con la fecha de mañana, y la `fecha_generacion` del encabezado con 3 horas de más.
+
+- `BackupService` y `GET /backup/descargar` usan `hoy()` y `ahora()` de `utils/hora_local.py`, como los tickets.
+
+### Verificación
+
+- `tests/test_backup.py`: el nombre del archivo descargado lleva la fecha de Argentina.
+
+## MejorasVentas-025: índice de tickets por fecha
+
+Todos los listados de tickets ordenan por `fecha, hora, id` y filtran por rango de fechas, pero la tabla no tenía índice: MariaDB recorría y ordenaba la tabla entera en cada página, y eso crece con cada pesada.
+
+- **Migración `0009`**: índice `ix_tickets_fecha_hora_id` en `tickets (fecha, hora, id)`, declarado también en `TicketDB.__table_args__` para que `alembic check` no lo marque.
+- Se aplica solo al arrancar la API. En una tabla grande el deploy tarda unos segundos más (una sola vez).
+
+### Verificación
+
+- `alembic upgrade head` / `downgrade -1` / `upgrade head` sin errores.
+- `EXPLAIN` del listado usa `ix_tickets_fecha_hora_id` sin *filesort*. Suite completa verde.
+
+## MejorasVentas-026: estadísticas filtran el año por rango de fechas
+
+`EstadisticasRepository` filtraba con `extract(year, fecha) == anio`, que obliga a la base a calcular el año de cada fila y no puede usar índices.
+
+- Las pesadas y las facturas del año se piden con `fecha BETWEEN 1/1 AND 31/12` (mismo resultado). Las pesadas aprovechan el índice de `MejorasVentas-025`.
+
+### Verificación
+
+- `tests/test_estadisticas.py`: el 1/1 y el 31/12 entran, el 31/12 del año anterior y el 1/1 del siguiente no.
+
+## MejorasVentas-027: las pantallas quedan en caché del navegador
+
+El middleware ponía `Cache-Control: no-store` también en HTML, JS, CSS e imágenes: cada pantalla volvía a bajar todo (Chart.js son 200 KB y el fondo del login 3,4 MB).
+
+- Lo que está en `/html/`, `/js/`, `/css/` e `/img/` va con `no-cache`: el navegador lo guarda pero pregunta si cambió y, si no, recibe un `304` sin el archivo. Nunca se usa una versión vieja.
+- La API (todo lo demás, incluido `/config`) sigue con `no-store`.
+
+### Verificación
+
+- `tests/test_seguridad.py`: un JS lleva `no-cache` y responde `304` con su `ETag`; la API sigue con `no-store`.
+
+## MejorasVentas-028: respuestas comprimidas (GZip)
+
+- `GZipMiddleware` de Starlette (viene con FastAPI, sin dependencias nuevas): las respuestas de más de 1 KB viajan comprimidas si el navegador lo acepta (todos lo hacen). Chart.js pasa de 205 KB a 70 KB; los listados de tickets y el backup también se achican.
+- Menos de 1 KB no se comprime: el token del login queda afuera.
+
+### Verificación
+
+- `tests/test_seguridad.py`: Chart.js llega con `Content-Encoding: gzip` y conserva `Cache-Control`; `/config` (chico) no se comprime.
+
+## MejorasVentas-029: fondo del login más liviano
+
+`frontend/img/campo.jpg` pesaba 3,4 MB (5923×3332 px), más que todo el resto del frontend junto, y es lo primero que se baja al abrir la app.
+
+- Reducida a 1920×1080, JPEG calidad 80 progresivo (conserva el perfil de color): **280 KB**. El CSS usa `cover`, así que en pantalla se ve igual.
+
+### Verificación
+
+- Revisada a ojo: sin diferencias visibles en el login.
+
+## MejorasVentas-030: limpieza de la estructura
+
+- Se borra `backend/controllers/`: estaba vacía desde el inicio (solo un `.gitkeep`); los endpoints viven en `routers/`.
+- `readme_principal.md`: la estructura nombraba `docs/` y `env/` (son `.md/` y `.venv/`) y le faltaban `middleware/`, `migrations/`, `img/` y los scripts `crear_admin.py` / `alembic.ini`.
+- La arquitectura ya no menciona "controladores" como capa.
+
+### Verificación
+
+- Sin cambios de código; suite completa verde.

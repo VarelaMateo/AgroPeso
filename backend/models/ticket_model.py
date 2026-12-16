@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 from enum import Enum
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, Numeric, String, Date, Time, ForeignKey, func
+from sqlalchemy import Boolean, Column, DateTime, Index, Integer, Numeric, String, Date, Time, ForeignKey, func
 from sqlalchemy.orm import relationship
 
 from config.database import Base
@@ -76,6 +76,9 @@ class TicketDB(Base):  # Tabla de MySQL
 
     supplier = relationship("Supplier", back_populates="tickets")
     product = relationship("Product", back_populates="tickets")
+
+    # Migración 0009: los listados ordenan por fecha, hora e id y filtran por rango de fechas
+    __table_args__ = (Index("ix_tickets_fecha_hora_id", "fecha", "hora", "id"),)
 
 
 class TicketCambioDB(Base):  # Un campo modificado al editar un ticket: no se edita ni se borra

@@ -7,6 +7,7 @@ from main import app
 from middleware.security import get_current_user
 from models.user_model import Rol, UsuarioActual
 from services.backup_service import BackupService, nombre_de_backup
+from utils.hora_local import hoy
 
 client = TestClient(app)  # sin "with": no arranca la tarea de respaldo automático
 
@@ -26,6 +27,8 @@ class RepositorioFalso:
             "tickets": [{"id": 7, "fecha": date(2026, 11, 20), "chofer": "Ivan", "transporte": "Equipo",
                          "patente": None, "supplier_id": 1, "product_id": None, "peso_tara": 15160,
                          "peso_bruto": None, "peso_neto": None, "estado": "abierto", "numero_ticket": None}],
+            "ticket_cambios": [],
+            "tarifas": [],
         }
 
     def leer_tabla(self, tabla):
@@ -50,6 +53,18 @@ def test_sql_tiene_metadatos_y_un_insert_por_fila():
     assert sql.count("INSERT INTO") == 2
     # Proveedores antes que tickets (clave foránea)
     assert sql.index("INSERT INTO suppliers") < sql.index("INSERT INTO tickets")
+
+
+def test_sql_incluye_historial_de_cambios_y_tarifas():
+    repo = RepositorioFalso()
+    repo.filas["ticket_cambios"] = [{"id": 1, "ticket_id": 7, "fecha_hora": datetime(2026, 11, 20, 9, 0),
+                                     "usuario": "admin", "campo": "chofer", "antes": "Ivan", "despues": "Iván"}]
+    repo.filas["tarifas"] = [{"id": 1, "normal": 17000, "mas_de_55": 25000, "mas_de_60": 35000, "hacienda": 21000}]
+    sql = BackupService(repo).generar_sql()
+    assert "-- total_cambios_de_tickets: 1" in sql
+    # El cambio va después de su ticket; la fila de tarifas se reemplaza (la base nueva ya trae una)
+    assert sql.index("INSERT INTO tickets") < sql.index("INSERT INTO ticket_cambios")
+    assert sql.index("DELETE FROM tarifas;") < sql.index("INSERT INTO tarifas")
 
 
 def test_sql_escapa_textos_y_escribe_null_y_fechas():
@@ -98,6 +113,6 @@ def test_admin_descarga_backup_con_todos_los_datos(session, proveedor, producto)
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/octet-stream"
     assert r.headers["content-disposition"] == \
-        f'attachment; filename="agropeso_backup_{date.today().isoformat()}.sql"'
+        f'attachment; filename="agropeso_backup_{hoy().isoformat()}.sql"'
     assert "'Proveedor de prueba'" in r.text
     assert "'Producto de prueba'" in r.text

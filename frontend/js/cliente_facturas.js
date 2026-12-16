@@ -28,11 +28,22 @@ function crearCelda(texto) {
     return td;
 }
 
-function crearCartel(facturado) {
+function crearCartel(texto, color) {
     const cartel = document.createElement("span");
-    cartel.className = facturado ? "cartel cartel-azul" : "cartel cartel-rojo";
-    cartel.textContent = facturado ? "Facturado" : "No facturado";
+    cartel.className = `cartel ${color}`;
+    cartel.textContent = texto;
     return cartel;
+}
+
+// Una pesada pagada aparte (sin factura) muestra con qué se pagó y cuánto
+function celdaDeFacturacion(t) {
+    const td = document.createElement("td");
+    if (t.facturado) td.appendChild(crearCartel("Facturado", "cartel-azul"));
+    else if (t.pagado) {
+        const monto = t.monto_pagado.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        td.append(crearCartel("Pagada aparte", "cartel-verde"), ` ${t.metodo_pago} · $ ${monto}`);
+    } else td.appendChild(crearCartel("No facturado", "cartel-rojo"));
+    return td;
 }
 
 function mostrarFilaUnica(texto) {
@@ -88,15 +99,13 @@ async function renderizar() {
 
     tablaPesadas.replaceChildren(...visibles.map((t) => {
         const fila = document.createElement("tr");
-        const facturacion = document.createElement("td");
-        facturacion.appendChild(crearCartel(t.facturado));
         fila.append(
             crearCelda(numeroDeTicket(t)),
             crearCelda(t.fecha.split("-").reverse().join("/")),
             crearCelda(t.product_id === null ? "—" : (productosPorId[t.product_id] ?? t.product_id)),
             crearCelda(t.patente ?? "—"),
             crearCelda(t.peso_neto === null ? "—" : t.peso_neto.toLocaleString("es-AR")),
-            facturacion,
+            celdaDeFacturacion(t),
         );
         return fila;
     }));

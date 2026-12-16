@@ -201,3 +201,17 @@ def test_no_se_paga_pesada_abierta_ni_inexistente(session, proveedor):
     pago = {"pagado": True, "metodo_pago": "Efectivo", "monto": 10}
     assert client.patch(f"/tickets/{abierta}/pago", json=pago).status_code == 400
     assert client.patch("/tickets/999999/pago", json=pago).status_code == 404
+
+
+def test_editar_con_datos_viejos_no_desengancha_la_pesada_de_su_factura(session, proveedor):
+    """Carrera: se lee el ticket, se genera la factura y recién después se guarda la edición."""
+    from repository.ticket_repository import TicketRepository
+    admin_con_base(session)
+    ticket_id = pesada(proveedor, "2025-03-10")
+    repo = TicketRepository(session)
+    leido = repo.get_ticket_by_id(ticket_id)  # todavía sin facturar
+    assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 201
+    leido.chofer = "Otro"
+    repo.update_ticket(leido)
+    guardado = ticket(ticket_id)
+    assert guardado["facturado"] is True and guardado["factura_id"] is not None

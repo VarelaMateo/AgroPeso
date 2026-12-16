@@ -8,12 +8,15 @@ from sqlalchemy.dialects import mysql
 from models.factura_model import FacturaDB
 from models.products import Product
 from models.suppliers import Supplier
-from models.ticket_model import TicketDB
+from models.tarifa_model import TarifaDB
+from models.ticket_model import TicketCambioDB, TicketDB
 from models.user_model import UserDB
 from repository.backup_repository import BackupRepository
+from utils.hora_local import ahora as ahora_local, hoy as hoy_local
 
 # Orden de las tablas: primero las que no dependen de otras (por las claves foráneas)
-TABLAS = [Supplier.__table__, Product.__table__, UserDB.__table__, FacturaDB.__table__, TicketDB.__table__]
+TABLAS = [Supplier.__table__, Product.__table__, UserDB.__table__, FacturaDB.__table__, TicketDB.__table__,
+          TicketCambioDB.__table__, TarifaDB.__table__]
 
 
 def nombre_de_backup(dia: date) -> str:
@@ -26,7 +29,7 @@ class BackupService:
 
     def generar_sql(self, ahora: Optional[datetime] = None) -> str:
         """Volcado completo en SQL (INSERT INTO ...) sin depender de mysqldump."""
-        ahora = ahora or datetime.now()
+        ahora = ahora or ahora_local()  # hora de Argentina: el servidor corre en UTC
         datos = {tabla.name: self.repository.leer_tabla(tabla) for tabla in TABLAS}
         dialecto = mysql.dialect()
 
@@ -38,6 +41,7 @@ class BackupService:
             f"-- total_usuarios: {len(datos['users'])}",
             f"-- total_facturas: {len(datos['facturas'])}",
             f"-- total_tickets: {len(datos['tickets'])}",
+            f"-- total_cambios_de_tickets: {len(datos['ticket_cambios'])}",
             "-- Restaurar sobre una base vacía con las tablas creadas (python create_table.py):",
             "--   mysql -u root -p AgroPeso < este_archivo.sql",
             "-- ATENCION: incluye los hashes de las contraseñas. Guardarlo en un lugar seguro.",
@@ -48,6 +52,8 @@ class BackupService:
         for tabla in TABLAS:
             lineas.append("")
             lineas.append(f"-- Tabla {tabla.name} ({len(datos[tabla.name])} filas)")
+            if tabla.name == "tarifas" and datos["tarifas"]:
+                lineas.append("DELETE FROM tarifas;")  # create_table.py ya crea la fila 1 (migración 0008)
             for fila in datos[tabla.name]:
                 # literal_binds: SQLAlchemy escribe los valores escapados para MySQL (comillas, NULL, fechas)
                 sentencia = insert(tabla).values(**fila).compile(
@@ -58,7 +64,7 @@ class BackupService:
 
     def guardar_backup_del_dia(self, carpeta: Path, hoy: Optional[date] = None) -> Optional[Path]:
         """Escribe el backup de hoy en la carpeta si todavía no existe. Devuelve la ruta creada, o None."""
-        archivo = carpeta / nombre_de_backup(hoy or date.today())
+        archivo = carpeta / nombre_de_backup(hoy or hoy_local())
         if archivo.exists():
             return None
         carpeta.mkdir(parents=True, exist_ok=True)
@@ -70,7 +76,7 @@ class BackupService:
     @staticmethod
     def borrar_viejos(carpeta: Path, dias: int, hoy: Optional[date] = None) -> list[Path]:
         """Borra los backups con más de `dias` días. Devuelve los archivos borrados."""
-        limite = (hoy or date.today()) - timedelta(days=dias)
+        limite = (hoy or hoy_local()) - timedelta(days=dias)
         borrados = []
         for archivo in carpeta.glob("agropeso_backup_*.sql"):
             try:
