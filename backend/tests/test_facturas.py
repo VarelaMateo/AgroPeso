@@ -10,7 +10,7 @@ client = TestClient(app)
 ADMIN = UsuarioActual(username="admin_test", rol=Rol.ADMIN)
 CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
 FACTURA = {"numero_factura": "TEST-0001", "fecha_factura": "2025-04-05", "fecha_desde": "2025-03-01",
-           "fecha_hasta": "2025-03-31", "total": 1250000.5, "pagado": False}
+           "fecha_hasta": "2025-03-31", "total": 1250000.5, "cantidad_tickets": 1, "pagado": False}
 
 
 def como(usuario):
@@ -60,6 +60,7 @@ def test_validaciones_de_entrada_responden_422():
     for invalido in [
         {"fecha_desde": "2025-04-01"},                      # desde posterior a hasta
         {"total": 0},                                      # total no positivo
+        {"cantidad_tickets": 0},                           # sin pesadas esperadas
         {"pagado": True},                                  # pagada sin método
         {"pagado": True, "metodo_pago": "Bitcoin"},        # método inválido
         {"facturado": True},                               # campo extra
@@ -77,7 +78,7 @@ def test_crear_factura_incluye_solo_cerradas_sin_facturar_del_periodo(session, p
     abierta = pesada(proveedor, "2025-03-15", bruto=None)
     fuera = pesada(proveedor, "2025-04-01")
 
-    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id,
+    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "cantidad_tickets": 2,
                                          "pagado": True, "metodo_pago": "Transferencia"})
 
     assert r.status_code == 201
@@ -113,6 +114,18 @@ def test_sin_pesadas_para_facturar_responde_400_y_no_guarda(session, proveedor):
     assert r.status_code == 400
     assert "No hay pesadas" in r.json()["detail"]
     assert client.get(f"/facturas/?supplier_id={proveedor.id}").json() == []
+
+
+def test_pesadas_distintas_a_las_del_total_responde_409_y_no_guarda(session, proveedor):
+    """Carrera: se calculó el total con 1 pesada y se cargó otra antes de guardar la factura."""
+    admin_con_base(session)
+    primera = pesada(proveedor, "2025-03-10")
+    segunda = pesada(proveedor, "2025-03-11")
+    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "cantidad_tickets": 1})
+    assert r.status_code == 409
+    assert "recargá" in r.json()["detail"]
+    assert client.get(f"/facturas/?supplier_id={proveedor.id}").json() == []
+    assert (ticket(primera)["facturado"], ticket(segunda)["facturado"]) == (False, False)
 
 
 def test_proveedor_inexistente_responde_404(session):

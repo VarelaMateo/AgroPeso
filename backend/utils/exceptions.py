@@ -27,5 +27,9 @@ class ReferenciaNoEncontradaError(Exception):
 class FacturaDuplicadaError(Exception):
     pass
 
+class FacturaDesactualizadaError(ReglaNegocioError):
+    """Las pesadas del período cambiaron desde que se calculó el total (409)."""
+    pass
+
 class TicketDuplicadoError(Exception):
     pass

@@ -1526,6 +1526,18 @@ Antes el JWT se guardaba en `localStorage`: cualquier script inyectado (XSS) pod
 - `tests/test_seguridad.py`: el login llega con la CSP sin w3schools ni 127.0.0.1, `/css/w3.css` se sirve, `/config` sin CSP.
 - Navegador: el login se ve igual y la consola no muestra bloqueos de CSP.
 
+## MejorasVentas-034: la factura se rechaza si sus pesadas no son las del total
+
+La pantalla calcula el total con las pesadas que tiene cargadas, pero el backend mete en la factura todas las pesadas pendientes del período al momento de guardarla. Si se cargaba, pagaba o anulaba una pesada mientras tanto, la factura incluía pesadas que no estaban en el total.
+
+- `FacturaCreate` exige `cantidad_tickets`: las pesadas con las que se calculó el total. El total sigue siendo editable a mano.
+- `FacturaRepository.crear_factura`: si las pesadas asignadas no son esa cantidad, hace rollback y responde 409 (`FacturaDesactualizadaError`) pidiendo recargar.
+- `facturas.js` manda la cantidad del lote que mostró.
+
+### Verificación
+
+- `tests/test_facturas.py`: con 2 pesadas en el período y `cantidad_tickets: 1` responde 409, no guarda la factura y las pesadas siguen sin facturar; `cantidad_tickets: 0` da 422.
+
 ## MejorasVentas-035: no se cambia el precio de una pesada facturada
 
 `PATCH /tickets/{id}/precio` no lo impedía (a diferencia de editar o anular), y la factura quedaba distinta de sus pesadas. La pantalla ya ocultaba el campo, pero la API lo aceptaba.
