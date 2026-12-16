@@ -1490,3 +1490,13 @@ El middleware ponía `Cache-Control: no-store` también en HTML, JS, CSS e imág
 ### Verificación
 
 - Revisada a ojo: sin diferencias visibles en el login.
+
+## MejorasVentas-030: limpieza de la estructura
+
+- Se borra `backend/controllers/`: estaba vacía desde el inicio (solo un `.gitkeep`); los endpoints viven en `routers/`.
+- `readme_principal.md`: la estructura nombraba `docs/` y `env/` (son `.md/` y `.venv/`) y le faltaban `middleware/`, `migrations/`, `img/` y los scripts `crear_admin.py` / `alembic.ini`.
+- La arquitectura ya no menciona "controladores" como capa.
+
+### Verificación
+
+- Sin cambios de código; suite completa verde.

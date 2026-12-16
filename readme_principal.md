@@ -15,24 +15,29 @@ Para mantener el proyecto organizado, la documentación se ha dividido en los si
 
 ```text
 AgroPeso/
+├── .md/                 # Documentación del proyecto
 ├── backend/
-│   ├── config/          # Conexión a BD
+│   ├── config/          # Conexión a BD y migraciones al arrancar
+│   ├── middleware/      # Seguridad: usuario del token y permisos por rol
+│   ├── migrations/      # Migraciones de Alembic
 │   ├── models/          # Capa de dominio (Entidades y BD)
 │   ├── repository/      # Capa de acceso a datos
 │   ├── routers/         # Capa de presentación (Endpoints)
 │   ├── schemas/         # Capa de presentación (Pydantic)
 │   ├── services/        # Capa de lógica de negocio
 │   ├── tests/           # Pruebas (Pytest)
-│   ├── utils/           # Excepciones propias
-│   ├── create_table.py  # Script de BD
-│   └── main.py          # Punto de entrada FastAPI
+│   ├── utils/           # Excepciones, hora local y backup automático
+│   ├── alembic.ini
+│   ├── crear_admin.py   # Crea el usuario admin (o le resetea la contraseña)
+│   ├── create_table.py  # Crea o actualiza la base sin levantar la API
+│   └── main.py          # Punto de entrada FastAPI (también sirve el frontend)
 ├── frontend/
 │   ├── css/
 │   ├── html/
+│   ├── img/
 │   └── js/
-├── docs/                # Documentación del proyecto
-├── env/                 # Entorno virtual
-├── .env                 # Variables de entorno
+├── .venv/               # Entorno virtual
+├── .env                 # Variables de entorno (no se sube)
 ├── .gitignore
 └── requirements.txt
 ```
