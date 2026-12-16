@@ -2,6 +2,7 @@ from datetime import date, time
 
 from fastapi.testclient import TestClient
 
+from config.database import get_db
 from main import app
 from middleware.security import get_current_user
 from models.user_model import Rol, UsuarioActual
@@ -186,3 +187,12 @@ def test_tarifas_solo_admin():
     app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="e", rol=Rol.EMPLEADO)
     assert client.put("/tarifas/", json={"normal": 1, "mas_de_55": 1, "mas_de_60": 1, "hacienda": 1}).status_code == 403
     assert client.patch("/tickets/1/precio", json={"precio": 100}).status_code == 403
+
+
+def test_guardar_tarifas_redondea_a_centavos_y_responde_numeros(session):
+    app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="a", rol=Rol.ADMIN)
+    app.dependency_overrides[get_db] = lambda: session
+    r = client.put("/tarifas/", json={"normal": 17000.005, "mas_de_55": 25000, "mas_de_60": 35000.1, "hacienda": 0.01})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"normal": 17000.01, "mas_de_55": 25000, "mas_de_60": 35000.1, "hacienda": 0.01}
+    assert client.put("/tarifas/", json={"normal": 0, "mas_de_55": 1, "mas_de_60": 1, "hacienda": 1}).status_code == 422

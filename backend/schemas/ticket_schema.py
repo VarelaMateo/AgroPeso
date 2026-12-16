@@ -3,6 +3,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 from models.ticket_model import EstadoTicket, Ticket
+from schemas.dinero import Monto, Pesos
 from schemas.factura_schema import MetodoPago
 from utils.hora_local import hoy, hora_actual
 
@@ -77,14 +78,14 @@ class TicketResponse(TicketBase):
     anulado_en: Optional[datetime] = None
     pagado: bool = False
     metodo_pago: Optional[str] = None
-    monto_pagado: Optional[float] = None
-    precio: Optional[float] = None
+    monto_pagado: Optional[Pesos] = None
+    precio: Optional[Pesos] = None
 
 class TicketPrecio(BaseModel):
     """Precio a mano de una pesada; null vuelve a la tarifa predeterminada."""
     model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"precio": 20000}})
 
-    precio: Optional[float] = Field(gt=0, le=9_999_999_999.99)  # entra en Numeric(12, 2)
+    precio: Optional[Monto]  # obligatorio, pero null vuelve al predeterminado
 
 class TicketPago(BaseModel):
     """Pagar por separado una pesada que no se factura (o volverla a pendiente)."""
@@ -93,7 +94,7 @@ class TicketPago(BaseModel):
 
     pagado: bool
     metodo_pago: Optional[MetodoPago] = None
-    monto: Optional[float] = Field(default=None, gt=0, le=9_999_999_999.99)  # entra en Numeric(12, 2)
+    monto: Optional[Monto] = None
 
     @model_validator(mode="after")
     def validar(self):
@@ -102,8 +103,6 @@ class TicketPago(BaseModel):
         if not self.pagado:
             self.metodo_pago = None
             self.monto = None
-        elif self.monto is not None:
-            self.monto = round(self.monto, 2)
         return self
 
 class TicketAnular(BaseModel):
