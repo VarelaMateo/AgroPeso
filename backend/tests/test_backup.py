@@ -136,6 +136,7 @@ def test_envia_el_backup_adjunto_por_mail(tmp_path, monkeypatch):
     archivo.write_text("INSERT INTO suppliers VALUES (1);")
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
     monkeypatch.setenv("BACKUP_EMAIL_TO", "a@x.com, b@x.com")
+    monkeypatch.setenv("RAILWAY_PROJECT_NAME", "bascula-ruta88")
     enviados = []
 
     class Respuesta:
@@ -154,7 +155,7 @@ def test_envia_el_backup_adjunto_por_mail(tmp_path, monkeypatch):
     assert pedido.full_url == "https://api.resend.com/emails"
     assert pedido.get_header("Authorization") == "Bearer re_test"
     assert cuerpo["to"] == ["a@x.com", "b@x.com"]
-    assert cuerpo["subject"] == "Backup AgroPeso 2026-12-16"
+    assert cuerpo["subject"] == "Backup bascula-ruta88 2026-12-16"
     adjunto = cuerpo["attachments"][0]
     assert adjunto["filename"] == archivo.name
     assert base64.b64decode(adjunto["content"]).decode() == "INSERT INTO suppliers VALUES (1);"

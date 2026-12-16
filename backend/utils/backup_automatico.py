@@ -30,7 +30,8 @@ def enviar_por_mail(archivo: Path) -> bool:
     cuerpo = {
         "from": os.getenv("BACKUP_EMAIL_FROM", "AgroPeso <onboarding@resend.dev>"),
         "to": [d.strip() for d in destino.split(",")],
-        "subject": f"Backup AgroPeso {archivo.stem.rsplit('_', 1)[-1]}",
+        # RAILWAY_PROJECT_NAME lo pone Railway: con varias básculas, cada mail dice de cuál es
+        "subject": f"Backup {os.getenv('RAILWAY_PROJECT_NAME', 'AgroPeso')} {archivo.stem.rsplit('_', 1)[-1]}",
         "text": "Backup diario de la base de AgroPeso adjunto.",
         "attachments": [{"filename": archivo.name,
                          "content": base64.b64encode(archivo.read_bytes()).decode()}],

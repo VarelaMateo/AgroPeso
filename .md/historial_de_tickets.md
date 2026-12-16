@@ -1577,7 +1577,7 @@ En pantallas que no llegan a mostrar toda la barra de filtros de `facturas.html`
 
 La base y el Volume de backups están en la misma cuenta de Railway: si se pierde la cuenta se pierde todo.
 
-- `utils/backup_automatico.py`: `enviar_por_mail` manda el `.sql` recién creado como adjunto con la API de Resend (HTTP, porque Railway bloquea SMTP en Free/Hobby). Usa `urllib`, sin dependencias nuevas. Se activa con `RESEND_API_KEY` y `BACKUP_EMAIL_TO`; un error al mandar se registra y no frena el backup.
+- `utils/backup_automatico.py`: `enviar_por_mail` manda el `.sql` recién creado como adjunto con la API de Resend (HTTP, porque Railway bloquea SMTP en Free/Hobby). Usa `urllib`, sin dependencias nuevas. El asunto lleva `RAILWAY_PROJECT_NAME` para distinguir básculas. Se activa con `RESEND_API_KEY` y `BACKUP_EMAIL_TO`; un error al mandar se registra y no frena el backup.
 - Pasos en la guía, sección *Copias de seguridad*, y variables en `despliegue_por_bascula.md`.
 
 ### Verificación

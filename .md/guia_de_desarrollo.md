@@ -170,6 +170,8 @@ Desde AGROPESO-027 hay dos respaldos, los dos con el mismo formato (`agropeso_ba
 
   Sin esas variables no se manda nada (desarrollo local). Si el envío falla queda en el log y no se reintenta ese día.
 
+  **Varias básculas:** el asunto lleva el nombre del proyecto de Railway (`Backup bascula-<nombre> AAAA-MM-DD`), así que se puede usar la misma `RESEND_API_KEY` en todas y recibir uno por báscula. Para que el backup le llegue también al cliente, `BACKUP_EMAIL_TO` acepta varios correos separados por coma, pero antes hay que verificar el dominio `agropeso.com` en Resend y poner `BACKUP_EMAIL_FROM=AgroPeso <backups@agropeso.com>`. El plan gratis de Resend da 3000 mails por mes: alcanza para unas 100 básculas con un mail diario cada una.
+
 ### Restaurar un backup
 
 El archivo tiene solo los datos (`INSERT`), no la estructura. Sobre una base **vacía**:
