@@ -1,8 +1,9 @@
 from datetime import date, datetime, time
 from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 from models.ticket_model import EstadoTicket, Ticket
+from schemas.factura_schema import MetodoPago
 from utils.hora_local import hoy, hora_actual
 
 """
@@ -74,6 +75,29 @@ class TicketResponse(TicketBase):
     motivo_anulacion: Optional[str] = None
     anulado_por: Optional[str] = None
     anulado_en: Optional[datetime] = None
+    pagado: bool = False
+    metodo_pago: Optional[str] = None
+    monto_pagado: Optional[float] = None
+
+class TicketPago(BaseModel):
+    """Pagar por separado una pesada que no se factura (o volverla a pendiente)."""
+    model_config = ConfigDict(extra="forbid",
+                              json_schema_extra={"example": {"pagado": True, "metodo_pago": "Efectivo", "monto": 150000}})
+
+    pagado: bool
+    metodo_pago: Optional[MetodoPago] = None
+    monto: Optional[float] = Field(default=None, gt=0, le=9_999_999_999.99)  # entra en Numeric(12, 2)
+
+    @model_validator(mode="after")
+    def validar(self):
+        if self.pagado and (self.metodo_pago is None or self.monto is None):
+            raise ValueError("Si la pesada está pagada, el método y el monto son obligatorios")
+        if not self.pagado:
+            self.metodo_pago = None
+            self.monto = None
+        elif self.monto is not None:
+            self.monto = round(self.monto, 2)
+        return self
 
 class TicketAnular(BaseModel):
     """Lo que el administrador envía para anular un ticket cargado por error."""

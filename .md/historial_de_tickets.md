@@ -1361,3 +1361,17 @@ El freno a la fuerza bruta era solo por usuario y vivía en memoria: cualquiera 
 ### Verificación
 
 - `tests/test_seguridad.py`: se frena al 6.º intento, otra IP con el mismo usuario sigue pudiendo intentar, el retardo arranca en 30 s y se duplica, y vencida la ventana se vuelve a intentar; el login correcto reinicia el contador.
+
+## MejorasVentas-019: pago por pesada sin facturar
+
+A veces las pesadas no se facturan y se pagan una por una. Hasta ahora solo se podía registrar el pago de una factura completa.
+
+- **Columnas en `tickets`** (migración `0007`): `pagado`, `metodo_pago` y `monto_pagado`.
+- **`PATCH /tickets/{id}/pago`** (solo admin): `{pagado, metodo_pago, monto}`. Pagada exige método y monto; `pagado: false` los borra.
+- **Reglas:** solo pesadas cerradas, no anuladas y sin facturar. Una facturada responde 409: se paga con su factura. Una pagada aparte no entra en una factura nueva (no se cobra dos veces).
+- **Pantalla de facturas:** columna *Pago* en las pesadas del proveedor, con *Registrar pago* (método y monto) o *Quitar pago*. Las facturadas muestran "Con la factura".
+
+### Verificación
+
+- `tests/test_facturas.py`: validación y rol (422/403), pagar una pesada la deja fuera de la factura, la facturada da 409, quitar el pago borra método y monto, abierta da 400 e inexistente 404.
+- En el navegador: registrar y quitar el pago de una pesada actualiza la tabla y el conteo de pendientes.

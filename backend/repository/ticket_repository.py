@@ -99,6 +99,9 @@ class TicketRepository:
         ticket_db.motivo_anulacion = ticket.motivo_anulacion
         ticket_db.anulado_por = ticket.anulado_por
         ticket_db.anulado_en = ticket.anulado_en
+        ticket_db.pagado = ticket.pagado
+        ticket_db.metodo_pago = ticket.metodo_pago
+        ticket_db.monto_pagado = ticket.monto_pagado
 
         try:
             self.session.commit()
@@ -149,4 +152,7 @@ class TicketRepository:
             motivo_anulacion = ticket_db.motivo_anulacion,
             anulado_por = ticket_db.anulado_por,
             anulado_en = ticket_db.anulado_en,
+            pagado = bool(ticket_db.pagado),
+            metodo_pago = ticket_db.metodo_pago,
+            monto_pagado = ticket_db.monto_pagado,
         )
