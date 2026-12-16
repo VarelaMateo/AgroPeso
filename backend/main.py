@@ -7,6 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -54,6 +55,9 @@ app.add_middleware(
     expose_headers=["Content-Disposition"],  # para que el navegador lea el nombre del backup
 )
 
+
+# Listados de tickets, backup y Chart.js viajan comprimidos. Menos de 1 KB no (ej. el token del login)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 ARCHIVOS_ESTATICOS = ("/html/", "/js/", "/css/", "/img/")  # carpetas de frontend/
 

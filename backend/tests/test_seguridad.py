@@ -160,3 +160,11 @@ def test_las_pantallas_se_revalidan_y_la_api_no_se_guarda():
     assert client.get("/js/auth.js", headers={"If-None-Match": r.headers["ETag"]}).status_code == 304
     assert client.get("/tickets/").headers["Cache-Control"] == "no-store"
     assert client.get("/config").headers["Cache-Control"] == "no-store"
+
+
+def test_respuestas_grandes_viajan_comprimidas():
+    grande = client.get("/js/vendor/chart.umd.js", headers={"Accept-Encoding": "gzip"})
+    assert grande.headers["Content-Encoding"] == "gzip"
+    assert grande.headers["Cache-Control"] == "no-cache"  # la compresión no pisa las otras cabeceras
+    chica = client.get("/config", headers={"Accept-Encoding": "gzip"})
+    assert "Content-Encoding" not in chica.headers
