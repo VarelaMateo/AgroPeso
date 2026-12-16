@@ -453,6 +453,7 @@ $("form-factura").addEventListener("submit", async (event) => {
         fecha_desde: fechaDesde.value,
         fecha_hasta: fechaHasta.value,
         total: Number($("factura-total").value),
+        cantidad_tickets: pesadasAFacturar().length,  // el backend rechaza (409) si cambiaron mientras tanto
         pagado,
         metodo_pago: pagado ? facturaMetodo.value : null,
     };
