@@ -1406,3 +1406,15 @@ Cada pesada tiene un precio predeterminado que se puede cambiar a mano, y estad�
 
 - `tests/test_estadisticas.py`: pendiente con cada tramo (55.000 justo es normal, 55.001 y 60.001 suben), Hacienda con bruto alto, precio a mano, facturada que no suma; tarifas y precio a mano contra la base; 401/403 para tarifas y precio.
 - Navegador: pendiente de probar con una sesión de admin.
+
+## MejorasVentas-022: el backup incluye el historial de cambios y las tarifas
+
+El backup (diario y descarga del panel) no guardaba `ticket_cambios` ni `tarifas`: al restaurar se perdía quién cambió qué en cada ticket y los precios volvían a los de la migración `0008`.
+
+- `TABLAS` de `BackupService` suma `ticket_cambios` (después de `tickets`, por la clave foránea) y `tarifas`.
+- Antes de los `INSERT` de `tarifas` va un `DELETE FROM tarifas;`: `create_table.py` ya crea la fila 1 y si no el `INSERT` chocaría.
+- Encabezado nuevo: `-- total_cambios_de_tickets`.
+
+### Verificación
+
+- `tests/test_backup.py`: el SQL incluye los cambios después de su ticket y reemplaza la fila de tarifas.
