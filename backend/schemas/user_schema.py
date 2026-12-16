@@ -14,22 +14,21 @@ class UserCreate(BaseModel):
     def validar_rol_y_proveedor(self):
         if self.rol == Rol.CLIENTE and self.supplier_id is None:
             raise ValueError("Un usuario con el rol 'cliente' debe tener supplier_id")
-        if self.rol == Rol.ADMIN and self.supplier_id is not None:
-            raise ValueError("Un usuario con rol 'admin' no puede tener supplier_id")
+        if self.rol in (Rol.ADMIN, Rol.EMPLEADO) and self.supplier_id is not None:
+            raise ValueError(f"Un usuario con rol '{self.rol.value}' no puede tener supplier_id")
         return self
 
 
-class ClienteCreate(BaseModel):
-    """Lo que el admin envía para dar de alta un cliente. El rol lo fija el servidor."""
+class EmpleadoCreate(BaseModel):
+    """Lo que el admin envía para dar de alta un empleado. El rol lo fija el servidor."""
     model_config = ConfigDict(
         extra="forbid",
-        json_schema_extra={"example": {"username": "berg", "password": "clave123", "supplier_id": 1}},
+        json_schema_extra={"example": {"username": "juan", "password": "clave123"}},
     )
 
     username: str = Field(min_length=3, max_length=50)
     # La contraseña no se recorta: un espacio al final es parte de la clave
     password: str = Field(min_length=8)
-    supplier_id: int = Field(gt=0)
 
     @field_validator("username")
     @classmethod
@@ -51,6 +50,15 @@ class ClienteCreate(BaseModel):
         if self.password.strip().lower() == self.username.lower():
             raise ValueError("La contraseña no puede ser igual al usuario")
         return self
+
+
+class ClienteCreate(EmpleadoCreate):
+    """Lo que el admin envía para dar de alta un cliente: lo mismo que un empleado, más su proveedor."""
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"username": "berg", "password": "clave123", "supplier_id": 1}},
+    )
+
+    supplier_id: int = Field(gt=0)
 
 
 class CambioPassword(BaseModel):
