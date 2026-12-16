@@ -162,3 +162,42 @@ def test_anular_factura_no_la_borra_y_libera_sus_pesadas(session, proveedor):
     assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 409
     nueva = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "numero_factura": "TEST-0002"})
     assert nueva.status_code == 201 and ticket(t)["factura_id"] == nueva.json()["id"]
+
+# --- Pago por separado de una pesada sin facturar ---
+
+def test_pago_de_pesada_valida_entrada_y_rol():
+    como(CLIENTE)
+    assert client.patch("/tickets/1/pago", json={"pagado": True, "metodo_pago": "Efectivo", "monto": 10}).status_code == 403
+    como(ADMIN)
+    for invalido in [{"pagado": True, "monto": 10}, {"pagado": True, "metodo_pago": "Efectivo"},
+                     {"pagado": True, "metodo_pago": "Efectivo", "monto": 0}]:
+        assert client.patch("/tickets/1/pago", json=invalido).status_code == 422, invalido
+
+
+def test_pagar_pesada_sin_facturar_y_queda_fuera_de_la_factura(session, proveedor):
+    admin_con_base(session)
+    pagada = pesada(proveedor, "2025-03-10")
+    otra = pesada(proveedor, "2025-03-11")
+
+    r = client.patch(f"/tickets/{pagada}/pago", json={"pagado": True, "metodo_pago": "Efectivo", "monto": 150000.456})
+    assert r.status_code == 200, r.text
+    assert (r.json()["pagado"], r.json()["metodo_pago"], r.json()["monto_pagado"]) == (True, "Efectivo", 150000.46)
+
+    factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
+    assert factura["cantidad_tickets"] == 1
+    assert (ticket(pagada)["facturado"], ticket(otra)["factura_id"]) == (False, factura["id"])
+
+    # Facturada: el pago es el de la factura completa
+    assert client.patch(f"/tickets/{otra}/pago", json={"pagado": True, "metodo_pago": "Cheque", "monto": 1}).status_code == 409
+
+    # Volver a pendiente borra método y monto
+    r = client.patch(f"/tickets/{pagada}/pago", json={"pagado": False, "metodo_pago": "Efectivo", "monto": 5})
+    assert (r.json()["pagado"], r.json()["metodo_pago"], r.json()["monto_pagado"]) == (False, None, None)
+
+
+def test_no_se_paga_pesada_abierta_ni_inexistente(session, proveedor):
+    admin_con_base(session)
+    abierta = pesada(proveedor, "2025-03-10", bruto=None)
+    pago = {"pagado": True, "metodo_pago": "Efectivo", "monto": 10}
+    assert client.patch(f"/tickets/{abierta}/pago", json=pago).status_code == 400
+    assert client.patch("/tickets/999999/pago", json=pago).status_code == 404
