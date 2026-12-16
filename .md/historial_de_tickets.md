@@ -1450,3 +1450,13 @@ Todos los listados de tickets ordenan por `fecha, hora, id` y filtran por rango 
 
 - `alembic upgrade head` / `downgrade -1` / `upgrade head` sin errores.
 - `EXPLAIN` del listado usa `ix_tickets_fecha_hora_id` sin *filesort*. Suite completa verde.
+
+## MejorasVentas-026: estadísticas filtran el año por rango de fechas
+
+`EstadisticasRepository` filtraba con `extract(year, fecha) == anio`, que obliga a la base a calcular el año de cada fila y no puede usar índices.
+
+- Las pesadas y las facturas del año se piden con `fecha BETWEEN 1/1 AND 31/12` (mismo resultado). Las pesadas aprovechan el índice de `MejorasVentas-025`.
+
+### Verificación
+
+- `tests/test_estadisticas.py`: el 1/1 y el 31/12 entran, el 31/12 del año anterior y el 1/1 del siguiente no.

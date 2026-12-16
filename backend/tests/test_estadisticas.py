@@ -150,6 +150,19 @@ def test_repositorio_contra_la_base(session, proveedor, producto):
     assert {2030, 2031} <= set(repo.anios_con_datos())
 
 
+def test_repositorio_incluye_el_primer_y_el_ultimo_dia_del_anio(session, proveedor):
+    from models.ticket_model import TicketDB
+    from repository.estadisticas_repository import EstadisticasRepository
+
+    base = {"chofer": "x", "supplier_id": proveedor.id, "peso_tara": 1000, "peso_bruto": 3000,
+            "peso_neto": 2000, "estado": "cerrado"}
+    session.add_all([TicketDB(**base, fecha=d) for d in
+                     (date(2032, 12, 31), date(2033, 1, 1), date(2033, 12, 31), date(2034, 1, 1))])
+    session.commit()
+    fechas = sorted(p["fecha"] for p in EstadisticasRepository(session).pesadas_cerradas(2033))
+    assert fechas == [date(2033, 1, 1), date(2033, 12, 31)]
+
+
 def test_tarifas_y_precio_a_mano_contra_la_base(session, proveedor, producto):
     from models.ticket_model import TicketDB
     from repository.tarifa_repository import TarifaRepository

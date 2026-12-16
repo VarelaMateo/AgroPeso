@@ -1,3 +1,5 @@
+from datetime import date
+
 from sqlalchemy import extract, select, union
 from sqlalchemy.orm import Session
 
@@ -6,6 +8,11 @@ from models.products import Product
 from models.suppliers import Supplier
 from repository.tarifa_repository import TarifaRepository
 from models.ticket_model import EstadoTicket, TicketDB
+
+
+def _del_anio(columna, anio: int):
+    # Rango de fechas y no extract(year): así la base puede usar el índice de la columna
+    return columna.between(date(anio, 1, 1), date(anio, 12, 31))
 
 
 class EstadisticasRepository:
@@ -21,14 +28,14 @@ class EstadisticasRepository:
                    Supplier.name.label("proveedor"), Product.name.label("producto"))
             .join(Supplier, TicketDB.supplier_id == Supplier.id)
             .outerjoin(Product, TicketDB.product_id == Product.id)
-            .where(TicketDB.estado == EstadoTicket.CERRADO.value, extract("year", TicketDB.fecha) == anio)
+            .where(TicketDB.estado == EstadoTicket.CERRADO.value, _del_anio(TicketDB.fecha, anio))
         ).mappings()
         return [dict(f) for f in filas]
 
     def facturas(self, anio: int) -> list[dict]:
         filas = self.session.execute(
             select(FacturaDB.fecha_factura, FacturaDB.total, FacturaDB.pagado)
-            .where(FacturaDB.anulada.is_(False), extract("year", FacturaDB.fecha_factura) == anio)
+            .where(FacturaDB.anulada.is_(False), _del_anio(FacturaDB.fecha_factura, anio))
         ).mappings()
         return [dict(f) for f in filas]
 
