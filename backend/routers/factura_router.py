@@ -11,7 +11,7 @@ from repository.factura_repository import FacturaRepository
 from repository.supplier_repository import SupplierRepository
 from schemas.factura_schema import FacturaAnular, FacturaCreate, FacturaPagoUpdate, FacturaResponse
 from services.factura_service import FacturaService
-from utils.exceptions import FacturaDuplicadaError, ReferenciaNoEncontradaError, ReglaNegocioError
+from utils.exceptions import FacturaDesactualizadaError, FacturaDuplicadaError, ReferenciaNoEncontradaError, ReglaNegocioError
 
 router = APIRouter(prefix="/facturas", tags=["Facturas"])
 
@@ -27,7 +27,7 @@ def crear_factura(datos: FacturaCreate, db: Session = Depends(get_db), user: Usu
         return crear_servicio(db).crear_factura(Factura(**datos.model_dump()))
     except ReferenciaNoEncontradaError as e:
         raise HTTPException(status_code=404, detail=str(e))
-    except FacturaDuplicadaError as e:
+    except (FacturaDuplicadaError, FacturaDesactualizadaError) as e:
         raise HTTPException(status_code=409, detail=str(e))
     except ReglaNegocioError as e:
         raise HTTPException(status_code=400, detail=str(e))

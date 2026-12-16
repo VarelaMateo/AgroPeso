@@ -112,6 +112,14 @@
 .tema-oscuro .filtro-proveedor { flex: 1 1 260px; max-width: 420px; }
 .tema-oscuro .tarifas { margin-left: auto; }
 .tema-oscuro .filtro-precio { min-width: 0; width: 120px; }
+/* Facturas: cada grupo se queda en un solo renglón y achica sus campos antes que partirse */
+.tema-oscuro .grupo-filtros { flex: 1 1 auto; }
+.tema-oscuro .grupo-filtros, .tema-oscuro .tarifas { flex-wrap: nowrap; }
+.tema-oscuro .grupo-filtros .filtro { flex: 1 1 150px; min-width: 140px; } /* la fecha entera */
+.tema-oscuro .grupo-filtros .filtro-proveedor { flex: 2 1 260px; min-width: 0; }
+.tema-oscuro .tarifas .filtro-precio { flex: 0 1 120px; }
+.tema-oscuro .grupo-filtros .campo, .tema-oscuro .tarifas .campo { width: 100%; min-width: 0; }
+.tema-oscuro .grupo-filtros .boton, .tema-oscuro .tarifas .boton { flex-shrink: 0; white-space: nowrap; }
 .tema-oscuro .campo-precio { width: 110px; padding: 4px 10px; }
 .tema-oscuro .filtro label { font-size: 12px; padding-left: 12px; color: var(--texto-suave); }
 
@@ -189,6 +197,8 @@
 @media (max-width: 600px) {
   .tema-oscuro .barra-superior, .tema-oscuro .contenido { padding-left: 16px; padding-right: 16px; }
   .tema-oscuro .botones-barra { margin-left: 0; }
+  /* En celular no entra ni un grupo por renglón: se vuelve a partir */
+  .tema-oscuro .grupo-filtros, .tema-oscuro .tarifas { flex-wrap: wrap; }
 }
 
 /* ---------- Panel admin en oscuro ----------

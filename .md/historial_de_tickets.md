@@ -1525,3 +1525,50 @@ Antes el JWT se guardaba en `localStorage`: cualquier script inyectado (XSS) pod
 
 - `tests/test_seguridad.py`: el login llega con la CSP sin w3schools ni 127.0.0.1, `/css/w3.css` se sirve, `/config` sin CSP.
 - Navegador: el login se ve igual y la consola no muestra bloqueos de CSP.
+
+## MejorasVentas-034: la factura se rechaza si sus pesadas no son las del total
+
+La pantalla calcula el total con las pesadas que tiene cargadas, pero el backend mete en la factura todas las pesadas pendientes del período al momento de guardarla. Si se cargaba, pagaba o anulaba una pesada mientras tanto, la factura incluía pesadas que no estaban en el total.
+
+- `FacturaCreate` exige `cantidad_tickets`: las pesadas con las que se calculó el total. El total sigue siendo editable a mano.
+- `FacturaRepository.crear_factura`: si las pesadas asignadas no son esa cantidad, hace rollback y responde 409 (`FacturaDesactualizadaError`) pidiendo recargar.
+- `facturas.js` manda la cantidad del lote que mostró.
+
+### Verificación
+
+- `tests/test_facturas.py`: con 2 pesadas en el período y `cantidad_tickets: 1` responde 409, no guarda la factura y las pesadas siguen sin facturar; `cantidad_tickets: 0` da 422.
+
+## MejorasVentas-035: no se cambia el precio de una pesada facturada
+
+`PATCH /tickets/{id}/precio` no lo impedía (a diferencia de editar o anular), y la factura quedaba distinta de sus pesadas. La pantalla ya ocultaba el campo, pero la API lo aceptaba.
+
+- `TicketService.fijar_precio`: si la pesada está facturada lanza `TicketFacturadoError` → 409 ("hay que anular la factura primero").
+
+### Verificación
+
+- `tests/test_facturas.py`: después de facturar, poner precio o volver al predeterminado responde 409 y el precio no cambia.
+
+## MejorasVentas-036: la plata pasa de float a Decimal en los schemas
+
+Los montos (total de factura, precio y pago de pesadas, tarifas) entraban como `float`: con montos grandes o con 3 decimales podía haber errores de centavos (por ejemplo `round(1.005, 2)` da `1.0` en float, porque 1.005 es 1.00499… en binario).
+
+- Nuevo `schemas/dinero.py`: `Monto` (Decimal, mayor a 0, entra en `Numeric(12, 2)`, se redondea a centavos con 0,005 hacia arriba) para lo que se carga, y `Pesos` para las respuestas.
+- En el JSON los montos siguen saliendo como número (un Decimal saldría como texto y el frontend lo sumaría como string): el frontend no cambia.
+- Se sacan los `round()` que hacían los schemas y el router de tarifas.
+- Los modelos siguen leyendo de la base con `asdecimal=False` (float): estadísticas y respuestas no cambian.
+
+### Verificación
+
+- `tests/test_schemas.py`: una factura de 1.005 queda en 1.01 y en el JSON es número.
+- `tests/test_estadisticas.py`: `PUT /tarifas/` redondea 17000.005 a 17000.01, responde números y rechaza 0.
+
+## MejorasVentas-037: filtros de facturas en dos renglones en notebook y tablet
+
+En pantallas que no llegan a mostrar toda la barra de filtros de `facturas.html`, los campos se partían de a uno y los precios quedaban desordenados.
+
+- `facturas.html`: proveedor, fechas, *Generar Factura* y *Limpiar* van en un grupo (`grupo-filtros`); los precios ya eran su propio grupo (`tarifas`).
+- `styles.css`: cada grupo queda en un solo renglón y achica sus campos antes de partirse; si no entran los dos, los precios bajan al segundo renglón, a la derecha. Las fechas guardan 140px para leerse enteras. En celular (≤ 600px) los grupos se vuelven a partir.
+
+### Verificación
+
+- Medido en el navegador con el CSS nuevo: 2200px en un renglón; 1366, 1280, 1024 y 768px en dos. No se probó con el backend ni en celular.
