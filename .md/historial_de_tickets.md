@@ -1584,3 +1584,16 @@ La base y el Volume de backups están en la misma cuenta de Railway: si se pierd
 
 - `tests/test_backup.py`: sin variables no envía; con variables manda a la API de Resend el adjunto en base64, a los dos destinatarios.
 - En Railway se confirmó que el Volume está en `/data/backups`, que `FORWARDED_ALLOW_IPS` está cargada (el log muestra las IPs reales) y que el backup del día sobrevivió al deploy del 16/12. El envío real del mail no se probó.
+
+## MejorasVentas-040: admin.js partido por sección y requirements de desarrollo aparte
+
+`admin.js` tenía 1.400 líneas y `requirements.txt` mezclaba producción con herramientas de desarrollo.
+
+- `admin.js` se parte en `admin-comun.js` (constantes, sesión, utilidades, modal), `admin-tickets.js` (tabla, filtros, estadísticas, exportar, editar/cerrar/anular, nuevo ticket), `admin-catalogos.js` (proveedores y productos), `admin-clientes.js`, `admin-empleados.js` y `admin.js` (backup y arranque). El código no cambia, solo se mueve. Son scripts clásicos: comparten las variables globales; `admin-comun.js` va primero y `admin.js` último en `admin.html`.
+- Nuevo `requirements-dev.txt` (incluye `requirements.txt`): pytest y sus dependencias (`iniconfig`, `packaging`, `pluggy`, `Pygments`), `httpx` (lo usa `TestClient`) y `watchfiles` (`--reload`). Producción instala solo `requirements.txt`. En local: `pip install -r requirements-dev.txt`.
+
+### Verificación
+
+- `pytest`: 270 pasan.
+- En un venv limpio con solo `requirements.txt`, `import main` levanta la app.
+- Panel admin en el navegador (backend local): carga sin errores de consola, abre y cierra proveedores, clientes, empleados y editar ticket; buscador y filtros andan. No se guardó nada ni se probó con rol empleado.
