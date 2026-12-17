@@ -77,6 +77,13 @@ class FacturaResponse(BaseModel):
     anulado_en: Optional[datetime] = None
 
 
+class EstadoDeCuenta(BaseModel):
+    """Las facturas vigentes del cliente y cuánto debe y cuánto pagó (sin las anuladas)."""
+    facturas: list[FacturaResponse]
+    total_pagado: Pesos
+    total_adeudado: Pesos
+
+
 class FacturaAnular(BaseModel):
     """Lo que el administrador envía para anular una factura."""
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True,

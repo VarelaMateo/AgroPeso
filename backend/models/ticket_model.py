@@ -28,6 +28,7 @@ class Ticket:  # Entidad pura
     id: Optional[int] = None
     facturado: bool = False  # todo ticket nace sin facturar
     factura_id: Optional[int] = None  # la factura que lo incluye
+    numero_factura: Optional[str] = None  # solo lectura: el número de esa factura, para mostrarlo
     hora: Optional[time] = None  # hora de entrada; None en tickets anteriores a la columna
     motivo_anulacion: Optional[str] = None
     anulado_por: Optional[str] = None
@@ -76,6 +77,7 @@ class TicketDB(Base):  # Tabla de MySQL
 
     supplier = relationship("Supplier", back_populates="tickets")
     product = relationship("Product", back_populates="tickets")
+    factura = relationship("FacturaDB", lazy="joined")  # trae el número de factura en la misma consulta
 
     # Migración 0009: los listados ordenan por fecha, hora e id y filtran por rango de fechas
     __table_args__ = (Index("ix_tickets_fecha_hora_id", "fecha", "hora", "id"),)

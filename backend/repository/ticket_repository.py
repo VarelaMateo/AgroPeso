@@ -150,6 +150,7 @@ class TicketRepository:
             estado = EstadoTicket(ticket_db.estado),
             facturado = bool(ticket_db.facturado),
             factura_id = ticket_db.factura_id,
+            numero_factura = ticket_db.factura.numero_factura if ticket_db.factura else None,
             motivo_anulacion = ticket_db.motivo_anulacion,
             anulado_por = ticket_db.anulado_por,
             anulado_en = ticket_db.anulado_en,
