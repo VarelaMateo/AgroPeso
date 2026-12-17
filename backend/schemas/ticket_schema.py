@@ -73,6 +73,7 @@ class TicketResponse(TicketBase):
     peso_neto: Optional[int] = None
     facturado: bool = False
     factura_id: Optional[int] = None
+    numero_factura: Optional[str] = None
     motivo_anulacion: Optional[str] = None
     anulado_por: Optional[str] = None
     anulado_en: Optional[datetime] = None

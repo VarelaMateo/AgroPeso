@@ -3,6 +3,7 @@
 const API_TICKETS = `${API_BASE}/tickets/`;
 const API_PROVEEDORES = `${API_BASE}/suppliers/`;
 const API_PRODUCTOS = `${API_BASE}/products/`;
+const API_MIS_FACTURAS = `${API_BASE}/facturas/mias`;
 
 // Guardia de rol (obtenerSesion, borrarToken, fetchConToken y cerrarSesion vienen de auth.js)
 const sesion = obtenerSesion();
@@ -38,12 +39,54 @@ function crearCartel(texto, color) {
 // Una pesada pagada aparte (sin factura) muestra con qué se pagó y cuánto
 function celdaDeFacturacion(t) {
     const td = document.createElement("td");
-    if (t.facturado) td.appendChild(crearCartel("Facturado", "cartel-azul"));
+    if (t.facturado) td.appendChild(crearCartel(`Factura ${t.numero_factura}`, "cartel-azul"));
     else if (t.pagado) {
         const monto = t.monto_pagado.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         td.append(crearCartel("Pagada aparte", "cartel-verde"), ` ${t.metodo_pago} · $ ${monto}`);
     } else td.appendChild(crearCartel("No facturado", "cartel-rojo"));
     return td;
+}
+
+const pesos = (n) => `$ ${n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fechaCorta = (f) => f.split("-").reverse().join("/");
+
+// Estado de cuenta: las facturas vigentes del cliente con lo que debe y lo que pagó (no depende de los filtros)
+async function cargarFacturas() {
+    const tabla = document.getElementById("tabla-facturas");
+    const fila = (...celdas) => { const tr = document.createElement("tr"); tr.append(...celdas); return tr; };
+    let cuenta;
+    try {
+        cuenta = await pedirJSON(API_MIS_FACTURAS);
+    } catch (error) {
+        console.error("Error al cargar las facturas:", error);
+        const celda = crearCelda("No se pudieron cargar las facturas");
+        celda.colSpan = 6;
+        celda.className = "centrado";
+        tabla.replaceChildren(fila(celda));
+        return;
+    }
+    document.getElementById("estado-cuenta").textContent =
+        `Debe ${pesos(cuenta.total_adeudado)} · Pagó ${pesos(cuenta.total_pagado)}`;
+    if (cuenta.facturas.length === 0) {
+        const celda = crearCelda("Todavía no hay facturas");
+        celda.colSpan = 6;
+        celda.className = "centrado";
+        tabla.replaceChildren(fila(celda));
+        return;
+    }
+    tabla.replaceChildren(...cuenta.facturas.map((f) => {
+        const estado = document.createElement("td");
+        if (f.pagado) estado.append(crearCartel("Pagada", "cartel-verde"), ` ${f.metodo_pago}`);
+        else estado.appendChild(crearCartel("Pendiente", "cartel-rojo"));
+        return fila(
+            crearCelda(f.numero_factura),
+            crearCelda(fechaCorta(f.fecha_factura)),
+            crearCelda(`${fechaCorta(f.fecha_desde)} al ${fechaCorta(f.fecha_hasta)}`),
+            crearCelda(f.cantidad_tickets),
+            crearCelda(pesos(f.total)),
+            estado,
+        );
+    }));
 }
 
 function mostrarFilaUnica(texto) {
@@ -144,4 +187,7 @@ document.getElementById("btn-limpiar").addEventListener("click", () => {
 });
 document.getElementById("btn-logout").addEventListener("click", cerrarSesion);
 
-if (accesoPermitido) cargarTodo();
+if (accesoPermitido) {
+    cargarFacturas();
+    cargarTodo();
+}
