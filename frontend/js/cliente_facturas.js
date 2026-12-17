@@ -20,7 +20,6 @@ const contador = document.getElementById("contador");
 const tablaPesadas = document.getElementById("tabla-pesadas");
 
 let productosPorId = {};
-let numeroDeFactura = {};  // factura_id -> número, para mostrarlo al lado de cada pesada facturada
 let pagina = 0;
 let ultimoPedido = 0;    // si cambian los filtros rápido, se descartan las respuestas viejas
 
@@ -40,7 +39,7 @@ function crearCartel(texto, color) {
 // Una pesada pagada aparte (sin factura) muestra con qué se pagó y cuánto
 function celdaDeFacturacion(t) {
     const td = document.createElement("td");
-    if (t.facturado) td.appendChild(crearCartel(`Factura ${numeroDeFactura[t.factura_id] ?? ""}`.trim(), "cartel-azul"));
+    if (t.facturado) td.appendChild(crearCartel(`Factura ${t.numero_factura}`, "cartel-azul"));
     else if (t.pagado) {
         const monto = t.monto_pagado.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         td.append(crearCartel("Pagada aparte", "cartel-verde"), ` ${t.metodo_pago} · $ ${monto}`);
@@ -66,7 +65,6 @@ async function cargarFacturas() {
         tabla.replaceChildren(fila(celda));
         return;
     }
-    numeroDeFactura = Object.fromEntries(cuenta.facturas.map((f) => [f.id, f.numero_factura]));
     document.getElementById("estado-cuenta").textContent =
         `Debe ${pesos(cuenta.total_adeudado)} · Pagó ${pesos(cuenta.total_pagado)}`;
     if (cuenta.facturas.length === 0) {
@@ -157,7 +155,6 @@ async function renderizar() {
 }
 
 async function cargarTodo() {
-    const facturasCargadas = cargarFacturas();  // la tabla de pesadas necesita sus números
     try {
         const [proveedores, productos] = await Promise.all([pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS)]);
         productosPorId = Object.fromEntries(productos.map((p) => [p.id, p.name]));
@@ -168,7 +165,6 @@ async function cargarTodo() {
         mostrarFilaUnica("No se pudieron cargar las pesadas");
         return;
     }
-    await facturasCargadas;
     await renderizar();
 }
 
@@ -191,4 +187,7 @@ document.getElementById("btn-limpiar").addEventListener("click", () => {
 });
 document.getElementById("btn-logout").addEventListener("click", cerrarSesion);
 
-if (accesoPermitido) cargarTodo();
+if (accesoPermitido) {
+    cargarFacturas();
+    cargarTodo();
+}

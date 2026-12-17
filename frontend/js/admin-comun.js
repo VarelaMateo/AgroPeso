@@ -133,6 +133,12 @@ function crearCeldaAcciones(ticket) {
         celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id, numeroDeTicket(ticket))));
     }
     // Un ticket facturado no se edita ni se anula: para corregirlo hay que anular la factura primero
+    if (ticket.facturado) {
+        const factura = document.createElement("span");
+        factura.className = "w3-tag w3-round w3-blue w3-small";
+        factura.textContent = `Factura ${ticket.numero_factura}`;
+        celda.appendChild(factura);
+    }
     if (!ticket.facturado && ticket.estado !== "anulado") {
         celda.appendChild(crearBotonAccion("Editar", "w3-light-grey", () => abrirModalEditar(ticket)));
         celda.appendChild(crearBotonAccion("Anular", "w3-red", () => anularTicket(ticket.id, numeroDeTicket(ticket))));

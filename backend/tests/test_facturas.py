@@ -175,6 +175,8 @@ def test_anular_factura_no_la_borra_y_libera_sus_pesadas(session, proveedor):
     assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 409
     nueva = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "numero_factura": "TEST-0002"})
     assert nueva.status_code == 201 and ticket(t)["factura_id"] == nueva.json()["id"]
+    assert ticket(t)["numero_factura"] == "TEST-0002"
+    assert client.get(f"/tickets/?supplier_id={proveedor.id}").json()[0]["numero_factura"] == "TEST-0002"
 
 def test_cliente_ve_solo_sus_facturas_vigentes_con_lo_que_debe_y_pago(session, proveedor):
     admin_con_base(session)
