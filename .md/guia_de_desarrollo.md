@@ -6,7 +6,7 @@
 * Al reabrir el Codespace hay que iniciar el servicio: `sudo service mariadb start`.
 * Base de datos: `AgroPeso`, con un usuario dedicado configurado en el archivo `.env`.
 * Entorno virtual: Activar con `source env/bin/activate`.
-* Dependencias: Instaladas vía `pip install -r requirements.txt`.
+* Dependencias: `pip install -r requirements-dev.txt` (incluye las de producción, `requirements.txt`, más pytest y la recarga de uvicorn).
 * Los scripts se ejecutan siempre posicionados desde la carpeta `backend/`.
 
 ---
@@ -20,7 +20,7 @@ Desde la raíz del proyecto, en PowerShell:
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 * **Base de datos**: verificar el servicio con `Get-Service | Where-Object { $_.Name -match "mysql|maria" }` y, si está detenido, iniciarlo con `net start MariaDB` (o `MySQL80`) desde una terminal de administrador.

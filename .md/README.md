@@ -591,6 +591,6 @@ Respuesta (201):
 - El servidor de base de datos es MariaDB, instalado dentro del Codespace (`sudo apt install mariadb-server`).
 - Al reabrir el Codespace hay que iniciar el servicio: `sudo service mariadb start`.
 - Base de datos: `AgroPeso`, con un usuario dedicado configurado en el `.env`.
-- Entorno virtual: `source env/bin/activate`. Dependencias en `requirements.txt`.
+- Entorno virtual: `source env/bin/activate`. Dependencias de producción en `requirements.txt`; para desarrollo y tests, `pip install -r requirements-dev.txt`.
 - Los scripts se ejecutan desde la carpeta `backend/`.
 - Tests: `pytest` (ejecutar desde `backend/`; configuración en `pytest.ini`).
