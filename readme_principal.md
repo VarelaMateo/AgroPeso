@@ -39,5 +39,6 @@ AgroPeso/
 ├── .venv/               # Entorno virtual
 ├── .env                 # Variables de entorno (no se sube)
 ├── .gitignore
-└── requirements.txt
+├── requirements.txt      # Producción
+└── requirements-dev.txt  # Tests y desarrollo (incluye requirements.txt)
 ```

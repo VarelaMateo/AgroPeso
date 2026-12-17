@@ -84,7 +84,7 @@ El frontend se separa en vistas por rol; no se ocultan botones en una misma pant
 | Archivo | Responsabilidad |
 |---|---|
 | `login.html` | Autenticación; redirige según el rol |
-| `admin.html` + `admin.js` | Operativa de báscula (solo rol `admin`) |
+| `admin.html` + `admin-*.js` (`admin-comun`, `-tickets`, `-catalogos`, `-clientes`, `-empleados` y `admin.js`, que arranca y va último) | Operativa de báscula (solo rol `admin`) |
 | `auth.js` | Sesión compartida: token, lectura del payload, `fetchConToken` |
 | `cliente.html` + `cliente.js` | Vista de solo lectura del cliente (rol `cliente`) |
 | `facturas.html` + `facturas.js` | Estado de facturación por proveedor y facturación por lote (solo rol `admin`) |
