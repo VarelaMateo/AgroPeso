@@ -176,6 +176,27 @@ def test_anular_factura_no_la_borra_y_libera_sus_pesadas(session, proveedor):
     nueva = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "numero_factura": "TEST-0002"})
     assert nueva.status_code == 201 and ticket(t)["factura_id"] == nueva.json()["id"]
 
+def test_cliente_ve_solo_sus_facturas_vigentes_con_lo_que_debe_y_pago(session, proveedor):
+    admin_con_base(session)
+    assert client.get("/facturas/mias").status_code == 403  # el admin no tiene estado de cuenta
+    for numero, dia in [("TEST-0001", "10"), ("TEST-0002", "11"), ("TEST-0003", "12")]:
+        pesada(proveedor, f"2025-03-{dia}")
+        client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "numero_factura": numero,
+                                        "fecha_desde": f"2025-03-{dia}", "fecha_hasta": f"2025-03-{dia}", "total": 100.1})
+    ids = {f["numero_factura"]: f["id"] for f in client.get(f"/facturas/?supplier_id={proveedor.id}").json()}
+    client.patch(f"/facturas/{ids['TEST-0001']}/pago", json={"pagado": True, "metodo_pago": "Efectivo"})
+    client.patch(f"/facturas/{ids['TEST-0003']}/anular", json={"motivo": "Total mal cargado"})
+
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=proveedor.id))
+    r = client.get("/facturas/mias")
+    assert r.status_code == 200, r.text
+    cuenta = r.json()
+    assert sorted(f["numero_factura"] for f in cuenta["facturas"]) == ["TEST-0001", "TEST-0002"]
+    assert (cuenta["total_pagado"], cuenta["total_adeudado"]) == (100.1, 100.1)
+    como(UsuarioActual(username="otro", rol=Rol.CLIENTE, supplier_id=proveedor.id + 1000))
+    assert client.get("/facturas/mias").json() == {"facturas": [], "total_pagado": 0, "total_adeudado": 0}
+
+
 # --- Pago por separado de una pesada sin facturar ---
 
 def test_pago_de_pesada_valida_entrada_y_rol():

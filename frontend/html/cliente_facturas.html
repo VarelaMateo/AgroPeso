@@ -51,6 +51,24 @@
       </div>
     </section>
 
+    <!-- Estado de cuenta: facturas vigentes, cuánto debe y cuánto pagó -->
+    <section class="tarjeta">
+      <h2 class="titulo-tarjeta">Mis facturas</h2>
+      <p id="estado-cuenta" class="ayuda" role="status"></p>
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>N° Factura</th><th>Fecha</th><th>Período</th><th>Pesadas</th><th>Total</th><th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-facturas">
+            <tr><td colspan="6" class="centrado">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Pesadas con su estado de facturación -->
     <section class="tarjeta">
       <h2 class="titulo-tarjeta">Mis pesadas</h2>

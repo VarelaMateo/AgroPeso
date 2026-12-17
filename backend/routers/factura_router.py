@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session
 from config.database import get_db
 from middleware.security import exigir_admin, get_current_user
 from models.factura_model import Factura
-from models.user_model import UsuarioActual
+from models.user_model import Rol, UsuarioActual
 from repository.factura_repository import FacturaRepository
 from repository.supplier_repository import SupplierRepository
-from schemas.factura_schema import FacturaAnular, FacturaCreate, FacturaPagoUpdate, FacturaResponse
+from schemas.factura_schema import EstadoDeCuenta, FacturaAnular, FacturaCreate, FacturaPagoUpdate, FacturaResponse
 from services.factura_service import FacturaService
 from utils.exceptions import FacturaDesactualizadaError, FacturaDuplicadaError, ReferenciaNoEncontradaError, ReglaNegocioError
 
@@ -38,6 +38,19 @@ def listar_facturas(supplier_id: Optional[int] = None, db: Session = Depends(get
                     user: UsuarioActual = Depends(get_current_user)):
     exigir_admin(user)
     return crear_servicio(db).obtener_facturas(supplier_id)
+
+
+# Estado de cuenta del cliente: solo sus facturas vigentes, sin quién anuló ni otras internas del admin
+@router.get("/mias", response_model=EstadoDeCuenta)
+def mis_facturas(db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    if user.rol != Rol.CLIENTE or user.supplier_id is None:
+        raise HTTPException(status_code=403, detail="Solo un cliente tiene estado de cuenta")
+    facturas = [f for f in crear_servicio(db).obtener_facturas(user.supplier_id) if not f.anulada]
+    return EstadoDeCuenta(
+        facturas=facturas,
+        total_pagado=round(sum(f.total for f in facturas if f.pagado), 2),
+        total_adeudado=round(sum(f.total for f in facturas if not f.pagado), 2),
+    )
 
 
 @router.patch("/{factura_id}/pago", response_model=FacturaResponse)
