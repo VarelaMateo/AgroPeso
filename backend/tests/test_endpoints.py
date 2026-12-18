@@ -116,6 +116,28 @@ def test_ticket_con_proveedor_existente_responde_201(session, proveedor):
     assert r.json()["estado"] == "abierto"
 
 
+def test_admin_edita_cuit_y_telefono_del_proveedor(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    r = client.patch(f"/suppliers/{proveedor.id}/contacto", json={"cuit": "20-12345678-9", "telefono": "341 555-1234"})
+    assert r.status_code == 200
+    assert (r.json()["cuit"], r.json()["telefono"]) == ("20123456789", "341 555-1234")
+    listado = next(p for p in client.get("/suppliers/").json() if p["id"] == proveedor.id)
+    assert listado["cuit"] == "20123456789"
+    r = client.patch(f"/suppliers/{proveedor.id}/contacto", json={"cuit": None, "telefono": ""})
+    assert (r.json()["cuit"], r.json()["telefono"]) == (None, None)
+
+
+def test_contacto_del_proveedor_errores(session, proveedor):
+    como(ADMIN)
+    usar_sesion(session)
+    otro = client.post("/suppliers/", json={"name": "Otro con CUIT"}).json()
+    client.patch(f"/suppliers/{otro['id']}/contacto", json={"cuit": "20123456789"})
+    assert client.patch(f"/suppliers/{proveedor.id}/contacto", json={"cuit": "20123456789"}).status_code == 409
+    assert client.patch(f"/suppliers/{proveedor.id}/contacto", json={"cuit": "123"}).status_code == 422
+    assert client.patch("/suppliers/999999/contacto", json={}).status_code == 404
+
+
 # --- Productos (base real, se deshace con rollback) ---
 
 def test_admin_crea_y_lista_productos(session):
@@ -443,6 +465,7 @@ def test_cliente_no_puede_listar_usuarios_ni_editar_proveedores_o_productos():
     como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
     assert client.get("/users/").status_code == 403
     assert client.put("/suppliers/1", json={"name": "x"}).status_code == 403
+    assert client.patch("/suppliers/1/contacto", json={"telefono": "341"}).status_code == 403
     assert client.delete("/suppliers/1").status_code == 403
     assert client.put("/products/1", json={"name": "x"}).status_code == 403
     assert client.delete("/products/1").status_code == 403
@@ -582,6 +605,7 @@ def test_empleado_no_puede_lo_que_es_solo_del_admin():
     como(EMPLEADO)
     assert client.get("/facturas/").status_code == 403
     assert client.put("/suppliers/1", json={"name": "Berg"}).status_code == 403
+    assert client.patch("/suppliers/1/contacto", json={"telefono": "341"}).status_code == 403
     assert client.delete("/suppliers/1").status_code == 403
     assert client.put("/products/1", json={"name": "Soja"}).status_code == 403
     assert client.delete("/products/1").status_code == 403

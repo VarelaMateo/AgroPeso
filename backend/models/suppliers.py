@@ -11,6 +11,8 @@ from config.database import Base
 class SupplierEntity:
     name: str
     id: Optional[int] = None
+    cuit: Optional[str] = None      # 11 números, sin guiones
+    telefono: Optional[str] = None  # columna phone
 
 class Supplier(Base):
     __tablename__ = "suppliers"
