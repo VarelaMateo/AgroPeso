@@ -1597,3 +1597,17 @@ La base y el Volume de backups están en la misma cuenta de Railway: si se pierd
 - `pytest`: 270 pasan.
 - En un venv limpio con solo `requirements.txt`, `import main` levanta la app.
 - Panel admin en el navegador (backend local): carga sin errores de consola, abre y cierra proveedores, clientes, empleados y editar ticket; buscador y filtros andan. No se guardó nada ni se probó con rol empleado.
+
+## MejorasVentas-042: CUIT y teléfono del proveedor en Facturación
+
+Al ver las pesadas de un cliente en Facturación no había datos de la empresa, y el teléfono cambia cuando cambia el responsable.
+
+- La tabla `suppliers` ya tenía `cuit` (único) y `phone` desde la migración 0001, sin usar: no hace falta migración.
+- `PATCH /suppliers/{id}/contacto` (solo admin) con `SupplierContacto`: CUIT y teléfono opcionales; vacío o `null` borra el dato. El CUIT se acepta con o sin guiones y se guarda con los 11 números; si es de otro proveedor responde 409. Va aparte del `PUT` para no cambiar el renombrado del panel.
+- `SupplierResponse` devuelve también `cuit` y `telefono`.
+- `facturas.html`: arriba de las pesadas del proveedor se ven CUIT (formato `20-12345678-9`) y teléfono, con un botón **Editar** que abre un modal.
+
+### Verificación
+
+- `pytest`: 288 pasan (17 nuevos: validaciones del esquema, servicio con base real, endpoint 200/404/409/422 y 403 para cliente y empleado).
+- En el navegador con el backend local: se guarda, se ve formateado, persiste al recargar, el modal muestra los errores (CUIT corto, teléfono con letras) y otro proveedor sin datos muestra "—". No se probó en celular.

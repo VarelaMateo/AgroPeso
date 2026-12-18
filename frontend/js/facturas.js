@@ -34,16 +34,17 @@ const facturaEstado = $("factura-estado");
 const modalPago = $("modal-pago");
 const pagoMetodo = $("pago-metodo");
 const modalConfirmar = $("modal-confirmar");
+const modalContacto = $("modal-contacto");
 
 // Estado
 
 let tickets = [];            // sin proveedor elegido: las no facturadas de todos; con uno: las suyas en el rango
 let ultimoPedido = 0;        // si se cambia de proveedor rápido, se descartan las respuestas viejas
-let proveedores = [];        // [{ id, name }] ordenados por nombre
+let proveedores = [];        // [{ id, name, cuit, telefono }] ordenados por nombre
 let productosPorId = {};
 let tarifa = null;           // { normal, mas_de_55, mas_de_60, hacienda }
 let facturas = [];           // ya vienen ordenadas de la más nueva a la más vieja
-let proveedorElegido = null; // { id, name } o null (vista general)
+let proveedorElegido = null; // { id, name, cuit, telefono } o null (vista general)
 let facturaEnAccion = null;  // la factura a pagar o anular
 let pesadaEnAccion = null;   // la pesada a pagar por separado (null: el modal de pago es de una factura)
 
@@ -69,6 +70,8 @@ function mostrarError(elemento, texto) {
 const formatoFecha = (fecha) => fecha.split("-").reverse().join("/");
 const formatoKilos = (valor) => (valor === null ? "—" : `${valor.toLocaleString("es-AR")} kg`);
 const formatoPesos = (valor) => valor.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// El CUIT se guarda con 11 números; se muestra 20-12345678-9
+const formatoCuit = (cuit) => (cuit ? `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}` : "—");
 const nombreProveedor = (id) => proveedores.find((p) => p.id === id)?.name ?? `Proveedor ${id}`;
 
 function fechaDeHoy() {
@@ -181,8 +184,14 @@ function renderizarResumen() {
 
 // Vista de un proveedor: sus pesadas
 
+function renderizarDatosEmpresa() {
+    $("dato-cuit").textContent = formatoCuit(proveedorElegido.cuit);
+    $("dato-telefono").textContent = proveedorElegido.telefono || "—";
+}
+
 function renderizarDetalle() {
     $("titulo-detalle").textContent = `Pesadas de ${proveedorElegido.name}`;
+    renderizarDatosEmpresa();
     const resumen = $("resumen-detalle");
     if (rangoInvalido()) {
         resumen.textContent = "";
@@ -384,7 +393,7 @@ async function cargarTodo() {
             pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS), pedirJSON(API_FACTURAS), pedirJSON(API_TARIFAS),
         ]);
         for (const campo of CAMPOS_TARIFA) $(`tarifa-${campo}`).value = tarifa[campo];
-        proveedores = listaProveedores.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name));
+        proveedores = listaProveedores.map((p) => ({ id: p.id, name: p.name, cuit: p.cuit, telefono: p.telefono })).sort((a, b) => a.name.localeCompare(b.name));
         productosPorId = Object.fromEntries(listaProductos.map((p) => [p.id, p.name]));
         $("lista-proveedores").replaceChildren(...proveedores.map((p) => {
             const opcion = document.createElement("option");
@@ -527,6 +536,36 @@ $("pago-guardar").addEventListener("click", async () => {
     await cargarTodo();
 });
 
+// Datos de la empresa (CUIT y teléfono, opcionales)
+
+function abrirContacto() {
+    $("contacto-titulo").textContent = `Datos de ${proveedorElegido.name}`;
+    $("contacto-cuit").value = proveedorElegido.cuit ? formatoCuit(proveedorElegido.cuit) : "";
+    $("contacto-telefono").value = proveedorElegido.telefono ?? "";
+    $("contacto-error").style.display = "none";
+    modalContacto.style.display = "block";
+    setTimeout(() => $("contacto-cuit").focus(), 50);
+}
+
+$("form-contacto").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const errorEl = $("contacto-error");
+    const cuit = $("contacto-cuit").value.trim();
+    const telefono = $("contacto-telefono").value.trim();
+    if (cuit !== "" && cuit.replace(/\D/g, "").length !== 11) return mostrarError(errorEl, "El CUIT tiene que tener 11 números");
+    const guardar = $("contacto-guardar");
+    guardar.disabled = true;
+    const actualizado = await enviar(`${API_PROVEEDORES}${proveedorElegido.id}/contacto`, "PATCH",
+        { cuit: cuit || null, telefono: telefono || null }, errorEl);
+    guardar.disabled = false;
+    if (actualizado === null) return;
+    // Se actualiza en la lista y en el elegido (son el mismo objeto)
+    Object.assign(proveedorElegido, { cuit: actualizado.cuit, telefono: actualizado.telefono });
+    cerrarModal(modalContacto);
+    renderizarDatosEmpresa();
+    mostrarMensaje(`Datos de ${actualizado.name} guardados`, "ok");
+});
+
 // Precios predeterminados
 
 $("form-tarifas").addEventListener("submit", async (event) => {
@@ -572,14 +611,16 @@ buscarProveedor.addEventListener("input", alEscribirProveedor);
 fechaDesde.addEventListener("change", recargarTickets);
 fechaHasta.addEventListener("change", recargarTickets);
 btnGenerar.addEventListener("click", abrirGenerar);
+$("btn-editar-contacto").addEventListener("click", abrirContacto);
+$("contacto-cancelar").addEventListener("click", () => cerrarModal(modalContacto));
 $("factura-cancelar").addEventListener("click", () => cerrarModal(modalFactura));
 $("pago-cancelar").addEventListener("click", () => cerrarModal(modalPago));
 $("confirmar-cancelar").addEventListener("click", () => cerrarModal(modalConfirmar));
-for (const modal of [modalFactura, modalPago, modalConfirmar]) {
+for (const modal of [modalFactura, modalPago, modalConfirmar, modalContacto]) {
     modal.addEventListener("click", (event) => { if (event.target === modal) cerrarModal(modal); }); // fondo oscuro
 }
 document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") [modalFactura, modalPago, modalConfirmar].forEach(cerrarModal);
+    if (event.key === "Escape") [modalFactura, modalPago, modalConfirmar, modalContacto].forEach(cerrarModal);
 });
 $("btn-limpiar").addEventListener("click", () => {
     buscarProveedor.value = "";

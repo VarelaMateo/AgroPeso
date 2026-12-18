@@ -150,3 +150,63 @@ def test_servicio_no_borra_proveedor_con_tickets(session, proveedor):
     session.commit()
     with pytest.raises(ReglaNegocioError):
         SupplierService(SupplierRepository(session)).eliminar_proveedor(proveedor.id)
+
+
+# --- MejorasVentas-042: CUIT y teléfono del proveedor ---
+
+from schemas.supplier_schema import SupplierContacto
+
+
+@pytest.mark.parametrize("cuit", ["20-12345678-9", "20123456789", " 20 12345678 9 "])
+def test_contacto_guarda_el_cuit_solo_con_numeros(cuit):
+    assert SupplierContacto(cuit=cuit).cuit == "20123456789"
+
+
+@pytest.mark.parametrize("cuit", ["2012345678", "201234567890", "20-1234A678-9"])
+def test_contacto_rechaza_cuit_invalido(cuit):
+    with pytest.raises(ValidationError):
+        SupplierContacto(cuit=cuit)
+
+
+@pytest.mark.parametrize("telefono", ["+54 9 (341) 555-1234", "3415551234"])
+def test_contacto_acepta_telefonos(telefono):
+    assert SupplierContacto(telefono=telefono).telefono == telefono
+
+
+@pytest.mark.parametrize("telefono", ["llamar a Juan", "123456789012345678901", "---"])
+def test_contacto_rechaza_telefono_invalido(telefono):
+    with pytest.raises(ValidationError):
+        SupplierContacto(telefono=telefono)
+
+
+def test_contacto_vacio_borra_los_datos():
+    datos = SupplierContacto(cuit="  ", telefono="")
+    assert (datos.cuit, datos.telefono) == (None, None)
+
+
+def test_servicio_guarda_edita_y_borra_el_contacto(session, proveedor):
+    service = SupplierService(SupplierRepository(session))
+    guardado = service.modificar_contacto(proveedor.id, "20123456789", "341 555-1234")
+    assert (guardado.cuit, guardado.telefono) == ("20123456789", "341 555-1234")
+    # Cambia el responsable: nuevo teléfono
+    assert service.modificar_contacto(proveedor.id, "20123456789", "341 666-0000").telefono == "341 666-0000"
+    borrado = service.modificar_contacto(proveedor.id, None, None)
+    assert (borrado.cuit, borrado.telefono) == (None, None)
+    # Renombrar no pierde los datos
+    service.modificar_contacto(proveedor.id, "20123456789", "341 555-1234")
+    assert service.modificar_proveedor(proveedor.id, "Nuevo nombre").cuit == "20123456789"
+
+
+def test_servicio_no_repite_cuit_de_otro_proveedor(session, proveedor):
+    service = SupplierService(SupplierRepository(session))
+    otro = service.crear_proveedor(SupplierEntity(name="Otro proveedor"))
+    service.modificar_contacto(otro.id, "20123456789", None)
+    with pytest.raises(ProveedorDuplicadoError):
+        service.modificar_contacto(proveedor.id, "20123456789", None)
+    # Volver a guardar su propio CUIT no es duplicado
+    assert service.modificar_contacto(otro.id, "20123456789", "341").telefono == "341"
+
+
+def test_servicio_contacto_de_proveedor_inexistente(session):
+    with pytest.raises(ReferenciaNoEncontradaError):
+        SupplierService(SupplierRepository(session)).modificar_contacto(999999, None, None)

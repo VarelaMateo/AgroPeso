@@ -57,6 +57,23 @@ class SupplierRepository:
         self.session.refresh(supplier_db)
         return self._to_entity(supplier_db)
 
+    def update_contacto(self, supplier_id: int, cuit: Optional[str], telefono: Optional[str]) -> SupplierEntity:
+        supplier_db = self.session.get(Supplier, supplier_id)
+        supplier_db.cuit = cuit
+        supplier_db.phone = telefono
+        try:
+            self.session.commit()
+        except IntegrityError:
+            # cuit es UNIQUE: otra petición lo guardó entre la validación del servicio y este commit
+            self.session.rollback()
+            raise ProveedorDuplicadoError(f"El CUIT {cuit} ya es de otro proveedor")
+        self.session.refresh(supplier_db)
+        return self._to_entity(supplier_db)
+
+    def get_supplier_by_cuit(self, cuit: str) -> Optional[SupplierEntity]:
+        supplier_db = self.session.scalars(select(Supplier).where(Supplier.cuit == cuit)).first()
+        return None if supplier_db is None else self._to_entity(supplier_db)
+
     def supplier_en_uso(self, supplier_id: int) -> bool:
         """True si algún ticket, factura o cliente apunta al proveedor."""
         return any(
@@ -69,7 +86,7 @@ class SupplierRepository:
         self.session.commit()
 
     def _to_db(self, supplier: SupplierEntity) -> Supplier:
-        return Supplier(name = supplier.name)
+        return Supplier(name = supplier.name, cuit = supplier.cuit, phone = supplier.telefono)
 
     def _to_entity(self, supplier_db: Supplier) -> SupplierEntity:
-        return SupplierEntity(id = supplier_db.id, name = supplier_db.name)
+        return SupplierEntity(id = supplier_db.id, name = supplier_db.name, cuit = supplier_db.cuit, telefono = supplier_db.phone)

@@ -92,6 +92,12 @@
     <!-- Vista de un proveedor -->
     <section id="vista-detalle" class="tarjeta" style="display: none;">
       <h2 class="titulo-tarjeta" id="titulo-detalle"></h2>
+      <!-- Datos de la empresa: opcionales, se editan cuando cambian -->
+      <div class="datos-empresa" aria-label="Datos de la empresa">
+        <span><span class="dato-etiqueta">CUIT</span> <strong id="dato-cuit">—</strong></span>
+        <span><span class="dato-etiqueta">Teléfono</span> <strong id="dato-telefono">—</strong></span>
+        <button id="btn-editar-contacto" type="button" class="boton boton-chico boton-gris">Editar</button>
+      </div>
       <p id="resumen-detalle" class="ayuda"></p>
       <p class="ayuda">Si se factura el período, se paga la factura completa. Una pesada sin facturar se puede pagar por separado, y ya no entra en una factura.</p>
       <div class="tabla-contenedor">
@@ -189,6 +195,33 @@
           <button type="button" id="pago-guardar" class="boton boton-principal">Registrar pago</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Datos de la empresa -->
+  <div id="modal-contacto" class="w3-modal">
+    <div class="w3-modal-content w3-animate-top modal-oscuro" style="max-width: 460px;">
+      <header>
+        <h3 id="contacto-titulo">Datos de la empresa</h3>
+      </header>
+      <form id="form-contacto" class="cuerpo" novalidate>
+        <p class="ayuda" style="margin-top: 0;">Los dos son opcionales: dejalo vacío para borrar el dato.</p>
+        <div class="fila-form">
+          <div class="filtro">
+            <label for="contacto-cuit">CUIT</label>
+            <input id="contacto-cuit" class="campo" maxlength="13" autocomplete="off" inputmode="numeric" placeholder="20-12345678-9">
+          </div>
+          <div class="filtro">
+            <label for="contacto-telefono">Teléfono</label>
+            <input id="contacto-telefono" type="tel" class="campo" maxlength="20" autocomplete="off" placeholder="341 555-1234">
+          </div>
+        </div>
+        <p id="contacto-error" class="texto-error" role="alert" style="display: none;"></p>
+        <div class="acciones">
+          <button type="button" id="contacto-cancelar" class="boton boton-gris">Cancelar</button>
+          <button type="submit" id="contacto-guardar" class="boton boton-principal">Guardar</button>
+        </div>
+      </form>
     </div>
   </div>
 
