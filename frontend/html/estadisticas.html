@@ -12,14 +12,16 @@
   <link rel="stylesheet" href="../css/styles.css">
   <style>
     .grilla { display: grid; gap: 20px; }
-    .grilla-kpi { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .grilla-kpi { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
     .grilla-2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
     .grilla-3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
     .kpi-titulo { color: var(--texto-suave); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
-    .kpi-valor { font-size: 28px; font-weight: 600; color: var(--acento); margin: 6px 0 2px; }
+    .kpi-valor { font-size: clamp(18px, 1.55vw, 28px); white-space: nowrap; font-weight: 600; color: var(--acento); margin: 6px 0 2px; }
+    .kpi-valor.kpi-rojo { color: #ef9a9a; }
     .kpi-detalle { color: var(--texto-suave); font-size: 13px; }
     .grafico { position: relative; height: 300px; }
     .tabla .numero { text-align: right; white-space: nowrap; }
+    .tabla .negativo { color: #ef9a9a; }
     .tabla tfoot td { font-weight: 600; border-top: 2px solid var(--borde); }
     .selector-anio { display: flex; align-items: center; gap: 8px; }
     @media (max-width: 600px) { .grilla-2, .grilla-3 { grid-template-columns: 1fr; } }
@@ -62,6 +64,19 @@
         </div>
       </section>
 
+      <section class="grilla grilla-2" style="margin-top: 20px;">
+        <div class="tarjeta">
+          <h2 class="titulo-tarjeta">Gastos por mes ($)</h2>
+          <p class="ayuda">Pagados y sin pagar, por la fecha del gasto.</p>
+          <div class="grafico"><canvas id="g-gastos" aria-label="Gastos por mes, pagados y sin pagar" role="img"></canvas></div>
+        </div>
+        <div class="tarjeta">
+          <h2 class="titulo-tarjeta">Gastos por categoría</h2>
+          <p id="ayuda-gastos" class="ayuda"></p>
+          <div class="grafico"><canvas id="g-gastos-categoria" aria-label="Total gastado por categoría en el año, de mayor a menor" role="img"></canvas></div>
+        </div>
+      </section>
+
       <section class="grilla grilla-3" style="margin-top: 20px;">
         <div class="tarjeta">
           <h2 class="titulo-tarjeta">Top proveedores por toneladas</h2>
@@ -92,9 +107,10 @@
             <tr>
               <th>Mes</th><th class="numero">Camiones</th><th class="numero">Toneladas netas</th>
               <th class="numero">Promedio kg/camión</th><th class="numero">Total facturado ($)</th><th class="numero">Cobrado ($)</th>
+              <th class="numero">Gastos ($)</th><th class="numero">Neto ($)</th>
             </tr>
           </thead>
-          <tbody id="tabla-meses"><tr><td colspan="6" class="centrado">Cargando...</td></tr></tbody>
+          <tbody id="tabla-meses"><tr><td colspan="8" class="centrado">Cargando...</td></tr></tbody>
           <tfoot id="tabla-totales"></tfoot>
         </table>
       </div>
