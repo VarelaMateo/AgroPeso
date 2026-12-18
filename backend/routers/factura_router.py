@@ -24,7 +24,9 @@ def crear_servicio(db: Session) -> FacturaService:
 def crear_factura(datos: FacturaCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
     exigir_admin(user)
     try:
-        return crear_servicio(db).crear_factura(Factura(**datos.model_dump()))
+        # fecha_desde y fecha_hasta las calcula el servicio con las pesadas elegidas
+        factura = Factura(**datos.model_dump(exclude={"ticket_ids"}), fecha_desde=None, fecha_hasta=None)
+        return crear_servicio(db).crear_factura(factura, datos.ticket_ids)
     except ReferenciaNoEncontradaError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except (FacturaDuplicadaError, FacturaDesactualizadaError) as e:

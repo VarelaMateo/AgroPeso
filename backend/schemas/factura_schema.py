@@ -17,14 +17,18 @@ def _validar_pago(modelo):
     return modelo
 
 
+MAX_PESADAS_POR_FACTURA = 1000
+
+
 class FacturaCreate(BaseModel):
-    """Lo que el administrador envía para registrar una factura de un período."""
+    """Lo que el administrador envía para registrar una factura con las pesadas que eligió.
+    El período (fecha_desde / fecha_hasta) lo calcula el servidor: de la primera a la última pesada."""
     model_config = ConfigDict(
         extra="forbid",
         str_strip_whitespace=True,
         json_schema_extra={"example": {
             "supplier_id": 1, "numero_factura": "0001-00000142", "fecha_factura": "2026-11-20",
-            "fecha_desde": "2026-11-01", "fecha_hasta": "2026-11-20", "total": 1250000.50, "cantidad_tickets": 12,
+            "ticket_ids": [101, 102, 115], "total": 1250000.50,
             "pagado": True, "metodo_pago": "Transferencia",
         }},
     )
@@ -32,17 +36,16 @@ class FacturaCreate(BaseModel):
     supplier_id: int = Field(gt=0)
     numero_factura: str = Field(min_length=1, max_length=50)
     fecha_factura: date
-    fecha_desde: date
-    fecha_hasta: date
+    # Las pesadas tildadas, con las que se calculó el total: si alguna ya no se puede facturar, se rechaza
+    ticket_ids: list[int] = Field(min_length=1, max_length=MAX_PESADAS_POR_FACTURA)
     total: Monto
-    cantidad_tickets: int = Field(gt=0)  # pesadas con las que se calculó el total: si no coincide, se rechaza
     pagado: bool = False
     metodo_pago: Optional[MetodoPago] = None
 
     @model_validator(mode="after")
     def validar(self):
-        if self.fecha_desde > self.fecha_hasta:
-            raise ValueError("fecha_desde no puede ser posterior a fecha_hasta")
+        if len(set(self.ticket_ids)) != len(self.ticket_ids):
+            raise ValueError("Hay pesadas repetidas en ticket_ids")
         return _validar_pago(self)
 
 

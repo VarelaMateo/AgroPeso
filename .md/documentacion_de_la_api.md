@@ -134,13 +134,13 @@ Todos los endpoints de `/tickets` requieren el token JWT: en el encabezado `Auth
 
 ## Facturas
 
-Una factura agrupa las pesadas **sin facturar ni pagar por separado** de un proveedor dentro de un período: las cerradas y también las abiertas (se cobran aunque el camión no vuelva; si vuelve, se cierra igual y sigue en su factura). Las anuladas nunca entran. Al crearla, esas pesadas quedan con `facturado = true` y `factura_id` apuntando a ella (en una sola transacción). `TicketResponse` incluye `factura_id`.
+Una factura agrupa las pesadas que el admin **elige a mano** (`ticket_ids`) de un proveedor, sin facturar ni pagar por separado: las cerradas y también las abiertas (se cobran aunque el camión no vuelva; si vuelve, se cierra igual y sigue en su factura). Las anuladas nunca entran. El período (`fecha_desde` / `fecha_hasta`) lo calcula el servidor: va de la primera a la última pesada elegida. Al crearla, esas pesadas quedan con `facturado = true` y `factura_id` apuntando a ella (en una sola transacción). `TicketResponse` incluye `factura_id`.
 
 #### Endpoints (todos solo admin: `403` para clientes, `401` sin token)
 
 | Método | Ruta | Descripción | Respuesta |
 |---|---|---|---|
-| **POST** | `/facturas/` | Crea la factura y le asigna las pesadas del período | `FacturaResponse` (201) |
+| **POST** | `/facturas/` | Crea la factura con las pesadas elegidas | `FacturaResponse` (201) |
 | **GET** | `/facturas/` | Historial, de la más nueva a la más vieja. Filtro opcional `?supplier_id=` | `list[FacturaResponse]` (200) |
 | **PATCH** | `/facturas/{factura_id}/pago` | Registra el cobro (o la vuelve a pendiente) | `FacturaResponse` (200) |
 | **DELETE** | `/facturas/{factura_id}` | Anula la factura: la borra y sus pesadas vuelven a quedar sin facturar | 204 |
@@ -152,16 +152,16 @@ Una factura agrupa las pesadas **sin facturar ni pagar por separado** de un prov
 | `supplier_id` | entero | Sí | Debe existir (si no, `404`) |
 | `numero_factura` | texto | Sí | 1 a 50 caracteres. Único (si se repite, `409`) |
 | `fecha_factura` | fecha | Sí | `YYYY-MM-DD` |
-| `fecha_desde`, `fecha_hasta` | fecha | Sí | Período facturado, ambas incluidas. `fecha_desde` no puede ser posterior (`422`) |
+| `ticket_ids` | lista de enteros | Sí | Las pesadas a facturar: de 1 a 1000, sin repetir (`422`) |
 | `total` | número | Sí | Mayor a 0, se redondea a 2 decimales |
 | `pagado` | booleano | No | Por defecto `false` (pendiente) |
 | `metodo_pago` | texto | Si `pagado` | `Efectivo`, `Transferencia`, `Cheque`, `E-Cheq` o `Cuenta Corriente`. Obligatorio si está pagada (`422`); si está pendiente no se guarda |
 
-Si en el período no hay pesadas sin facturar del proveedor, responde `400` y no se guarda nada.
+Si alguna pesada no existe o es de otro proveedor responde `400`; si alguna ya no se puede facturar (anulada, facturada o pagada por separado desde que se eligió) responde `409`. En los dos casos no se guarda nada.
 
 ```json
 { "supplier_id": 1, "numero_factura": "0001-00000142", "fecha_factura": "2026-11-20",
-  "fecha_desde": "2026-11-01", "fecha_hasta": "2026-11-20", "total": 1250000.50,
+  "ticket_ids": [101, 102, 115], "total": 1250000.50,
   "pagado": true, "metodo_pago": "Transferencia" }
 ```
 

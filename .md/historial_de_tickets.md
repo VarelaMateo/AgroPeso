@@ -1620,9 +1620,12 @@ Una pesada abierta (el camión no volvió a la báscula) se cobra igual, pero so
 - `PATCH /tickets/{id}/pago` acepta pesadas abiertas; solo rechaza las anuladas (400) y las facturadas (409).
 - Si el camión vuelve, la abierta facturada se puede cerrar igual (`PATCH /tickets/{id}/cerrar`) y sigue en su factura.
 - Estadísticas: las abiertas suman plata (facturado, cobrado, pendiente y tickets sin facturar) pero no camiones ni kilos. `EstadisticasRepository.pesadas_cerradas` pasa a `pesadas`.
+- **Selección a mano:** `POST /facturas/` ya no toma un período sino `ticket_ids`, la lista exacta de pesadas a facturar (de 1 a 1000, sin repetir). El servidor calcula `fecha_desde` / `fecha_hasta` (primera y última pesada elegida). Pesada inexistente o de otro proveedor: 400; anulada, facturada o pagada desde que se eligió: 409. En los dos casos no se guarda nada. Se saca `cantidad_tickets` del pedido (el largo de la lista cumple esa función).
+- `facturas.html`: cuadradito al lado de cada pesada que se puede facturar, todas destildadas al entrar. *Seleccionar todas* tilda las que se ven (y si ya estaban todas, *Quitar selección*). Arriba de la tabla se ve cuántas hay tildadas y su total. *Generar Factura* factura solo las tildadas; Desde y Hasta ya no son obligatorias, solo filtran la tabla. Al cambiar de proveedor, al filtrar o al pagar una por separado, se destildan las que dejan de verse o de poder facturarse.
 - `facturas.html`: las abiertas entran en el lote y en el total, tienen precio editable y botón *Registrar pago*. Sin bruto, su precio predeterminado es la tarifa normal: si era un camión pesado se pone a mano. Se saca el cartel "Solo abiertas" del resumen; el detalle y el modal dicen cuántas del lote son abiertas.
 
 ### Verificación
 
-- `pytest`: 291 pasan (nuevos: factura con abierta y anulada, cerrar una abierta facturada, pagar una abierta, estadísticas con abiertas).
+- `pytest`: 291 pasan (nuevos: factura con pesadas elegidas de octubre y diciembre y su período, pesada de otro proveedor o inexistente, elegida que se anuló/pagó/facturó mientras tanto, cerrar una abierta facturada, pagar una abierta, estadísticas con abiertas).
+- En el navegador, selección: 4 pesadas de octubre (una abierta) y 3 de diciembre arrancan destildadas; *Seleccionar todas* / *Quitar selección* andan; con 2 de octubre y 3 de diciembre tildadas el modal dice "del 01/10/2026 al 03/12/2026 · 5 pesadas (1 abierta)" y $ 85.000, la factura queda con esas 5 y las otras 2 siguen sin facturar.
 - En el navegador con el backend local: un proveedor con 1 cerrada y 2 abiertas muestra "3 sin facturar (2 abiertas)", el modal sugiere $ 51.000 y la factura queda con las 3 pesadas. Sin errores de consola. No se probó en celular.

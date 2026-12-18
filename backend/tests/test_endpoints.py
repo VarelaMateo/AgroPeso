@@ -542,9 +542,12 @@ def test_anular_ticket_no_suma_no_se_factura_ni_se_edita(session, proveedor):
     assert len(client.get(f"/tickets/?{filtros}").json()) == 2  # sigue en la base: nunca se borra
 
     factura = client.post("/facturas/", json={"numero_factura": "A-ANUL-1", "supplier_id": proveedor.id,
-                                              "fecha_factura": "2020-04-01", "fecha_desde": "2020-03-01",
-                                              "fecha_hasta": "2020-03-31", "total": 1000,
-                                              "cantidad_tickets": 1})
+                                              "fecha_factura": "2020-04-01", "total": 1000,
+                                              "ticket_ids": [valido["id"], erroneo["id"]]})
+    assert factura.status_code == 409, factura.text  # la anulada no se factura
+    factura = client.post("/facturas/", json={"numero_factura": "A-ANUL-1", "supplier_id": proveedor.id,
+                                              "fecha_factura": "2020-04-01", "total": 1000,
+                                              "ticket_ids": [valido["id"]]})
     assert factura.status_code == 201, factura.text
     assert factura.json()["cantidad_tickets"] == 1
     assert client.get(f"/tickets/{erroneo['id']}").json()["facturado"] is False

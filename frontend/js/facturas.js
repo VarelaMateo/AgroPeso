@@ -47,6 +47,7 @@ let facturas = [];           // ya vienen ordenadas de la más nueva a la más v
 let proveedorElegido = null; // { id, name, cuit, telefono } o null (vista general)
 let facturaEnAccion = null;  // la factura a pagar o anular
 let pesadaEnAccion = null;   // la pesada a pagar por separado (null: el modal de pago es de una factura)
+let seleccionadas = new Set(); // ids de las pesadas tildadas para facturar; arranca vacío
 
 // Utilidades
 
@@ -144,10 +145,48 @@ function enRango(t) {
     return true;
 }
 
-// Pesadas que entrarían en una factura nueva del proveedor elegido
-function pesadasAFacturar() {
-    if (proveedorElegido === null || !rangoCompleto() || rangoInvalido()) return [];
+// Las del proveedor elegido que se ven en la tabla y se pueden tildar
+function pesadasFacturables() {
+    if (proveedorElegido === null || rangoInvalido()) return [];
     return tickets.filter((t) => t.supplier_id === proveedorElegido.id && enRango(t) && pendienteDeFacturar(t));
+}
+
+// Las tildadas: las que entran en la factura nueva
+const pesadasAFacturar = () => pesadasFacturables().filter((t) => seleccionadas.has(t.id));
+const totalDe = (lista) => Math.round(lista.reduce((suma, t) => suma + precioDe(t), 0) * 100) / 100;
+
+// Al recargar se destildan las que ya no se ven o ya no se pueden facturar (pagadas, anuladas, otro filtro)
+function depurarSeleccion() {
+    const vigentes = new Set(pesadasFacturables().map((t) => t.id));
+    seleccionadas = new Set([...seleccionadas].filter((id) => vigentes.has(id)));
+}
+
+function alternarPesada(t, tildada) {
+    if (tildada) seleccionadas.add(t.id);
+    else seleccionadas.delete(t.id);
+    renderizarDetalle();
+    actualizarBotonGenerar();
+}
+
+// Tilda todas las que se ven; si ya estaban todas, las destilda
+function alternarTodas() {
+    const visibles = pesadasFacturables();
+    const todas = visibles.length > 0 && visibles.every((t) => seleccionadas.has(t.id));
+    seleccionadas = todas ? new Set() : new Set(visibles.map((t) => t.id));
+    renderizarDetalle();
+    actualizarBotonGenerar();
+}
+
+function renderizarSeleccion() {
+    const visibles = pesadasFacturables();
+    const elegidas = pesadasAFacturar();
+    const boton = $("btn-seleccionar-todas");
+    boton.disabled = visibles.length === 0;
+    boton.textContent = visibles.length > 0 && elegidas.length === visibles.length ? "Quitar selección" : "Seleccionar todas";
+    $("resumen-seleccion").textContent = elegidas.length === 0
+        ? (visibles.length === 0 ? "No hay pesadas para facturar" : "Ninguna pesada seleccionada")
+        : `${elegidas.length} ${elegidas.length === 1 ? "seleccionada" : "seleccionadas"}${textoAbiertas(elegidas)} · ` +
+          `$ ${formatoPesos(totalDe(elegidas))}`;
 }
 
 // Vista general: estado por proveedor
@@ -199,16 +238,18 @@ function renderizarDetalle() {
     const resumen = $("resumen-detalle");
     if (rangoInvalido()) {
         resumen.textContent = "";
-        mostrarFilaUnica(tablaDetalle, "La fecha Desde es posterior a Hasta", 9);
+        renderizarSeleccion();
+        mostrarFilaUnica(tablaDetalle, "La fecha Desde es posterior a Hasta", 10);
         return;
     }
     const propios = tickets.filter((t) => t.supplier_id === proveedorElegido.id && enRango(t));
     const pendientes = propios.filter(pendienteDeFacturar);
     resumen.textContent = `${propios.length} ${propios.length === 1 ? "pesada" : "pesadas"} · ` +
         `${pendientes.length} sin facturar${textoAbiertas(pendientes)} · neto pendiente: ${formatoKilos(sumaNeto(pendientes))}`;
+    renderizarSeleccion();
     if (propios.length === 0) {
         mostrarFilaUnica(tablaDetalle, fechaDesde.value || fechaHasta.value
-            ? "No hay pesadas en ese rango de fechas" : "Este proveedor no tiene pesadas", 9);
+            ? "No hay pesadas en ese rango de fechas" : "Este proveedor no tiene pesadas", 10);
         return;
     }
     const numeroPorFactura = Object.fromEntries(facturas.map((f) => [f.id, f.numero_factura]));
@@ -217,7 +258,9 @@ function renderizarDetalle() {
             : t.pagado ? crearCartel("Pagada", "cartel-verde") : crearCartel("No facturado", "cartel-rojo"));
         if (t.estado === "abierto") estado.append(crearCartel("Abierto", "cartel-neutro"));
         const fila = document.createElement("tr");
+        if (seleccionadas.has(t.id)) fila.className = "fila-seleccionada";
         fila.append(
+            celdaDeSeleccion(t),
             crearCelda(numeroDeTicket(t)),
             crearCelda(t.hora ? `${formatoFecha(t.fecha)} ${t.hora.slice(0, 5)}` : formatoFecha(t.fecha)),
             crearCelda(t.patente ?? "—"),
@@ -230,6 +273,21 @@ function renderizarDetalle() {
         );
         return fila;
     }));
+}
+
+// Cuadradito para elegir la pesada; solo en las que se pueden facturar
+function celdaDeSeleccion(t) {
+    const celda = celdaCon();
+    celda.className = "col-seleccion";
+    if (!pendienteDeFacturar(t)) return celda;
+    const casilla = document.createElement("input");
+    casilla.type = "checkbox";
+    casilla.className = "casilla-pesada";
+    casilla.checked = seleccionadas.has(t.id);
+    casilla.setAttribute("aria-label", `Facturar el ticket ${numeroDeTicket(t)}`);
+    casilla.addEventListener("change", () => alternarPesada(t, casilla.checked));
+    celda.appendChild(casilla);
+    return celda;
 }
 
 // Precio: misma regla que precio_predeterminado() en backend/models/tarifa_model.py.
@@ -324,9 +382,8 @@ function actualizarBotonGenerar() {
     const cantidad = pesadasAFacturar().length;
     btnGenerar.disabled = cantidad === 0;
     if (proveedorElegido === null) btnGenerar.title = "Elegí un proveedor";
-    else if (!rangoCompleto()) btnGenerar.title = "Elegí las fechas Desde y Hasta";
     else if (rangoInvalido()) btnGenerar.title = "La fecha Desde es posterior a Hasta";
-    else if (cantidad === 0) btnGenerar.title = "No hay pesadas sin facturar en ese período";
+    else if (cantidad === 0) btnGenerar.title = "Tildá las pesadas que querés facturar";
     else btnGenerar.title = `Facturar ${cantidad} ${cantidad === 1 ? "pesada" : "pesadas"} de ${proveedorElegido.name}`;
 }
 
@@ -342,6 +399,7 @@ function renderizar() {
 
 function elegirProveedor(proveedor) {
     proveedorElegido = proveedor;
+    seleccionadas = new Set();
     buscarProveedor.value = proveedor.name;
     recargarTickets();
 }
@@ -351,7 +409,10 @@ function alEscribirProveedor() {
     const antes = proveedorElegido?.id;
     const texto = buscarProveedor.value.trim().toLowerCase();
     proveedorElegido = proveedores.find((p) => p.name.toLowerCase() === texto) ?? null;
-    if (proveedorElegido?.id !== antes) recargarTickets();
+    if (proveedorElegido?.id !== antes) {
+        seleccionadas = new Set();  // otro proveedor: arranca sin ninguna tildada
+        recargarTickets();
+    }
     else renderizar();
 }
 
@@ -376,6 +437,7 @@ async function cargarTickets() {
     const lista = await pedirJSON(API_TICKETS + consulta);
     if (pedido !== ultimoPedido) return false;
     tickets = lista.filter((t) => t.estado !== "anulado");  // no se facturan ni cuentan
+    depurarSeleccion();
     return true;
 }
 
@@ -385,7 +447,7 @@ async function recargarTickets() {
     } catch (error) {
         console.error("Error al cargar las pesadas:", error);
         mostrarFilaUnica(proveedorElegido === null ? tablaResumen : tablaDetalle, "No se pudieron cargar las pesadas",
-            proveedorElegido === null ? 3 : 9);
+            proveedorElegido === null ? 3 : 10);
     }
 }
 
@@ -438,12 +500,14 @@ const cerrarModal = (modal) => { modal.style.display = "none"; };
 function abrirGenerar() {
     const lote = pesadasAFacturar();
     if (lote.length === 0) return;
+    // El período de la factura va de la primera a la última pesada tildada (lo mismo calcula el backend)
+    const fechas = lote.map((t) => t.fecha).sort();
     $("factura-resumen").textContent =
-        `${proveedorElegido.name} · del ${formatoFecha(fechaDesde.value)} al ${formatoFecha(fechaHasta.value)} · ` +
+        `${proveedorElegido.name} · del ${formatoFecha(fechas[0])} al ${formatoFecha(fechas.at(-1))} · ` +
         `${lote.length} ${lote.length === 1 ? "pesada" : "pesadas"}${textoAbiertas(lote)} · ${formatoKilos(sumaNeto(lote))} netos`;
     $("form-factura").reset();
     $("factura-fecha").value = fechaDeHoy();
-    $("factura-total").value = Math.round(lote.reduce((suma, t) => suma + precioDe(t), 0) * 100) / 100;
+    $("factura-total").value = totalDe(lote);
     actualizarMetodoFactura();
     $("factura-error").style.display = "none";
     modalFactura.style.display = "block";
@@ -463,10 +527,8 @@ $("form-factura").addEventListener("submit", async (event) => {
         supplier_id: proveedorElegido.id,
         numero_factura: $("factura-numero").value.trim(),
         fecha_factura: $("factura-fecha").value,
-        fecha_desde: fechaDesde.value,
-        fecha_hasta: fechaHasta.value,
+        ticket_ids: pesadasAFacturar().map((t) => t.id),  // el backend rechaza (409) si alguna cambió mientras tanto
         total: Number($("factura-total").value),
-        cantidad_tickets: pesadasAFacturar().length,  // el backend rechaza (409) si cambiaron mientras tanto
         pagado,
         metodo_pago: pagado ? facturaMetodo.value : null,
     };
@@ -480,6 +542,7 @@ $("form-factura").addEventListener("submit", async (event) => {
     guardar.disabled = false;
     if (creada === null) return;
     cerrarModal(modalFactura);
+    seleccionadas = new Set();
     mostrarMensaje(`Factura ${creada.numero_factura} generada con ${creada.cantidad_tickets} ${creada.cantidad_tickets === 1 ? "pesada" : "pesadas"}`, "ok");
     await cargarTodo();
 });
@@ -613,6 +676,7 @@ buscarProveedor.addEventListener("input", alEscribirProveedor);
 fechaDesde.addEventListener("change", recargarTickets);
 fechaHasta.addEventListener("change", recargarTickets);
 btnGenerar.addEventListener("click", abrirGenerar);
+$("btn-seleccionar-todas").addEventListener("click", alternarTodas);
 $("btn-editar-contacto").addEventListener("click", abrirContacto);
 $("contacto-cancelar").addEventListener("click", () => cerrarModal(modalContacto));
 $("factura-cancelar").addEventListener("click", () => cerrarModal(modalFactura));
@@ -629,6 +693,7 @@ $("btn-limpiar").addEventListener("click", () => {
     fechaDesde.value = "";
     fechaHasta.value = "";
     proveedorElegido = null;
+    seleccionadas = new Set();
     mensaje.style.display = "none";
     recargarTickets();
 });

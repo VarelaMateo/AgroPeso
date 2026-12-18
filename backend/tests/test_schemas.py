@@ -72,7 +72,7 @@ def test_montos_en_decimal_redondean_centavos_hacia_arriba():
     from decimal import Decimal
     from schemas.factura_schema import FacturaCreate
     factura = FacturaCreate.model_validate_json(
-        '{"supplier_id": 1, "numero_factura": "A-1", "fecha_factura": "2026-01-02", "fecha_desde": "2026-01-01",'
-        ' "fecha_hasta": "2026-01-01", "total": 1.005, "cantidad_tickets": 1}')
+        '{"supplier_id": 1, "numero_factura": "A-1", "fecha_factura": "2026-01-02", "ticket_ids": [1],'
+        ' "total": 1.005}')
     assert factura.total == Decimal("1.01")  # con float daba 1.0: 1.005 es 1.00499... en binario
     assert factura.model_dump_json().count('"total":1.01') == 1  # en el JSON sale como número, no como texto

@@ -9,8 +9,8 @@ client = TestClient(app)
 
 ADMIN = UsuarioActual(username="admin_test", rol=Rol.ADMIN)
 CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
-FACTURA = {"numero_factura": "TEST-0001", "fecha_factura": "2025-04-05", "fecha_desde": "2025-03-01",
-           "fecha_hasta": "2025-03-31", "total": 1250000.5, "cantidad_tickets": 1, "pagado": False}
+FACTURA = {"numero_factura": "TEST-0001", "fecha_factura": "2025-04-05", "ticket_ids": [1], "total": 1250000.5,
+           "pagado": False}
 
 
 def como(usuario):
@@ -39,6 +39,11 @@ def ticket(ticket_id):
     return client.get(f"/tickets/{ticket_id}").json()
 
 
+def facturar(proveedor, *ticket_ids, **extra):
+    """Factura a mano las pesadas elegidas (como los cuadraditos de facturas.html)."""
+    return client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "ticket_ids": list(ticket_ids), **extra})
+
+
 # --- Seguridad y validación (sin base) ---
 
 def test_sin_token_responde_401():
@@ -58,9 +63,11 @@ def test_validaciones_de_entrada_responden_422():
     como(ADMIN)
     base = {**FACTURA, "supplier_id": 1}
     for invalido in [
-        {"fecha_desde": "2025-04-01"},                      # desde posterior a hasta
         {"total": 0},                                      # total no positivo
-        {"cantidad_tickets": 0},                           # sin pesadas esperadas
+        {"ticket_ids": []},                                # sin pesadas elegidas
+        {"ticket_ids": [1, 1]},                            # pesada repetida
+        {"ticket_ids": list(range(1, 1002))},              # demasiadas
+        {"fecha_desde": "2025-03-01"},                     # el período lo calcula el servidor
         {"pagado": True},                                  # pagada sin método
         {"pagado": True, "metodo_pago": "Bitcoin"},        # método inválido
         {"facturado": True},                               # campo extra
@@ -71,33 +78,49 @@ def test_validaciones_de_entrada_responden_422():
 
 # --- Con base real (se deshace con rollback) ---
 
-def test_crear_factura_incluye_cerradas_y_abiertas_sin_facturar_del_periodo(session, proveedor):
-    """La abierta se cobra igual aunque el camión no vuelva; la anulada y la de fuera del período no entran."""
+def test_factura_solo_las_pesadas_elegidas_y_el_periodo_sale_de_ellas(session, proveedor):
+    """Ej.: 3 de octubre y 2 de diciembre; se eligen 1 de octubre (abierta) y las 2 de diciembre."""
     admin_con_base(session)
-    dentro_1 = pesada(proveedor, "2025-03-01")
-    dentro_2 = pesada(proveedor, "2025-03-31")
-    abierta = pesada(proveedor, "2025-03-15", bruto=None)
-    anulada = pesada(proveedor, "2025-03-16")
-    assert client.patch(f"/tickets/{anulada}/anular", json={"motivo": "cargada por error"}).status_code == 200
-    fuera = pesada(proveedor, "2025-04-01")
+    oct_1 = pesada(proveedor, "2025-10-01")
+    oct_2 = pesada(proveedor, "2025-10-15", bruto=None)  # abierta: se cobra aunque el camión no vuelva
+    oct_3 = pesada(proveedor, "2025-10-20")
+    dic_1 = pesada(proveedor, "2025-12-01")
+    dic_2 = pesada(proveedor, "2025-12-20")
 
-    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "cantidad_tickets": 3,
-                                         "pagado": True, "metodo_pago": "Transferencia"})
+    r = facturar(proveedor, oct_2, dic_1, dic_2, pagado=True, metodo_pago="Transferencia")
 
     assert r.status_code == 201, r.text
     factura = r.json()
     assert (factura["cantidad_tickets"], factura["total"], factura["metodo_pago"]) == (3, 1250000.5, "Transferencia")
-    for t in (dentro_1, dentro_2, abierta):
+    assert (factura["fecha_desde"], factura["fecha_hasta"]) == ("2025-10-15", "2025-12-20")
+    for t in (oct_2, dic_1, dic_2):
         assert (ticket(t)["facturado"], ticket(t)["factura_id"]) == (True, factura["id"])
-    assert ticket(abierta)["estado"] == "abierto"
-    for t in (anulada, fuera):
+    assert ticket(oct_2)["estado"] == "abierto"
+    for t in (oct_1, oct_3):  # quedan para otra factura
         assert (ticket(t)["facturado"], ticket(t)["factura_id"]) == (False, None)
+    assert facturar(proveedor, oct_1, oct_3, numero_factura="TEST-0002").json()["cantidad_tickets"] == 2
+
+
+def test_pesada_de_otro_proveedor_o_inexistente_responde_400_y_no_guarda(session, proveedor):
+    from models.suppliers import Supplier
+    admin_con_base(session)
+    otro = Supplier(name="Otro proveedor de prueba")
+    session.add(otro)
+    session.commit()
+    propia = pesada(proveedor, "2025-03-10")
+    ajena = pesada(otro, "2025-03-10")
+    for ids in ([propia, ajena], [propia, 999999]):
+        r = facturar(proveedor, *ids)
+        assert r.status_code == 400, r.text
+        assert "no son de ese proveedor" in r.json()["detail"]
+    assert client.get(f"/facturas/?supplier_id={proveedor.id}").json() == []
+    assert (ticket(propia)["facturado"], ticket(ajena)["facturado"]) == (False, False)
 
 
 def test_abierta_facturada_se_puede_cerrar_si_el_camion_vuelve(session, proveedor):
     admin_con_base(session)
     abierta = pesada(proveedor, "2025-03-10", bruto=None)
-    factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
+    factura = facturar(proveedor, abierta).json()
     r = client.patch(f"/tickets/{abierta}/cerrar", json={"peso_bruto": 48260})
     assert r.status_code == 200, r.text
     assert (r.json()["estado"], r.json()["peso_neto"], r.json()["factura_id"]) == ("cerrado", 33100, factura["id"])
@@ -105,52 +128,42 @@ def test_abierta_facturada_se_puede_cerrar_si_el_camion_vuelve(session, proveedo
 
 def test_factura_pendiente_no_guarda_metodo(session, proveedor):
     admin_con_base(session)
-    pesada(proveedor, "2025-03-10")
-    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "metodo_pago": "Cheque"})
+    r = facturar(proveedor, pesada(proveedor, "2025-03-10"), metodo_pago="Cheque")
     assert (r.json()["pagado"], r.json()["metodo_pago"]) == (False, None)
 
 
 def test_numero_duplicado_responde_409(session, proveedor):
     admin_con_base(session)
-    pesada(proveedor, "2025-03-10")
-    pesada(proveedor, "2025-05-10")
-    assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 201
-    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id,
-                                         "fecha_desde": "2025-05-01", "fecha_hasta": "2025-05-31"})
-    assert r.status_code == 409
+    assert facturar(proveedor, pesada(proveedor, "2025-03-10")).status_code == 201
+    assert facturar(proveedor, pesada(proveedor, "2025-05-10")).status_code == 409
 
 
-def test_sin_pesadas_para_facturar_responde_400_y_no_guarda(session, proveedor):
+def test_elegida_que_ya_no_se_puede_facturar_responde_409_y_no_guarda(session, proveedor):
+    """Carrera: entre que se tildó y se generó la factura, una se anuló, otra se pagó y otra se facturó."""
     admin_con_base(session)
-    anulada = pesada(proveedor, "2025-03-10")  # anulada: no cuenta
+    libre = pesada(proveedor, "2025-03-09")
+    anulada = pesada(proveedor, "2025-03-10")
+    pagada = pesada(proveedor, "2025-03-11")
+    facturada = pesada(proveedor, "2025-03-12")
     assert client.patch(f"/tickets/{anulada}/anular", json={"motivo": "cargada por error"}).status_code == 200
-    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id})
-    assert r.status_code == 400
-    assert "No hay pesadas" in r.json()["detail"]
-    assert client.get(f"/facturas/?supplier_id={proveedor.id}").json() == []
-
-
-def test_pesadas_distintas_a_las_del_total_responde_409_y_no_guarda(session, proveedor):
-    """Carrera: se calculó el total con 1 pesada y se cargó otra antes de guardar la factura."""
-    admin_con_base(session)
-    primera = pesada(proveedor, "2025-03-10")
-    segunda = pesada(proveedor, "2025-03-11")
-    r = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "cantidad_tickets": 1})
-    assert r.status_code == 409
-    assert "recargá" in r.json()["detail"]
-    assert client.get(f"/facturas/?supplier_id={proveedor.id}").json() == []
-    assert (ticket(primera)["facturado"], ticket(segunda)["facturado"]) == (False, False)
+    assert client.patch(f"/tickets/{pagada}/pago", json={"pagado": True, "metodo_pago": "Efectivo", "monto": 1}).status_code == 200
+    assert facturar(proveedor, facturada, numero_factura="TEST-0009").status_code == 201
+    for otra in (anulada, pagada, facturada):
+        r = facturar(proveedor, libre, otra)
+        assert r.status_code == 409, r.text
+        assert "recargá" in r.json()["detail"]
+    assert ticket(libre)["facturado"] is False
+    assert [f["numero_factura"] for f in client.get(f"/facturas/?supplier_id={proveedor.id}").json()] == ["TEST-0009"]
 
 
 def test_proveedor_inexistente_responde_404(session):
     admin_con_base(session)
-    assert client.post("/facturas/", json={**FACTURA, "supplier_id": 999999}).status_code == 404
+    assert client.post("/facturas/", json={**FACTURA, "supplier_id": 999999}).status_code == 404  # FACTURA trae ticket_ids
 
 
 def test_registrar_pago_de_factura_pendiente(session, proveedor):
     admin_con_base(session)
-    pesada(proveedor, "2025-03-10")
-    factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
+    factura = facturar(proveedor, pesada(proveedor, "2025-03-10")).json()
 
     r = client.patch(f"/facturas/{factura['id']}/pago", json={"pagado": True, "metodo_pago": "E-Cheq"})
 
@@ -161,8 +174,7 @@ def test_registrar_pago_de_factura_pendiente(session, proveedor):
 
 def test_listar_filtra_por_proveedor(session, proveedor):
     admin_con_base(session)
-    pesada(proveedor, "2025-03-10")
-    factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
+    factura = facturar(proveedor, pesada(proveedor, "2025-03-10")).json()
     assert [f["id"] for f in client.get(f"/facturas/?supplier_id={proveedor.id}").json()] == [factura["id"]]
     assert factura["id"] in [f["id"] for f in client.get("/facturas/").json()]
 
@@ -170,7 +182,7 @@ def test_listar_filtra_por_proveedor(session, proveedor):
 def test_anular_factura_no_la_borra_y_libera_sus_pesadas(session, proveedor):
     admin_con_base(session)
     t = pesada(proveedor, "2025-03-10")
-    factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
+    factura = facturar(proveedor, t).json()
 
     assert client.patch(f"/facturas/{factura['id']}/anular", json={"motivo": "x"}).status_code == 422  # motivo corto
     r = client.patch(f"/facturas/{factura['id']}/anular", json={"motivo": "Total mal cargado"})
@@ -186,8 +198,8 @@ def test_anular_factura_no_la_borra_y_libera_sus_pesadas(session, proveedor):
     assert client.patch("/facturas/999999/anular", json={"motivo": "no existe"}).status_code == 404
 
     # Las pesadas liberadas se facturan de nuevo con otro número (el anulado no se reutiliza)
-    assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 409
-    nueva = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "numero_factura": "TEST-0002"})
+    assert facturar(proveedor, t).status_code == 409
+    nueva = facturar(proveedor, t, numero_factura="TEST-0002")
     assert nueva.status_code == 201 and ticket(t)["factura_id"] == nueva.json()["id"]
     assert ticket(t)["numero_factura"] == "TEST-0002"
     assert client.get(f"/tickets/?supplier_id={proveedor.id}").json()[0]["numero_factura"] == "TEST-0002"
@@ -196,9 +208,7 @@ def test_cliente_ve_solo_sus_facturas_vigentes_con_lo_que_debe_y_pago(session, p
     admin_con_base(session)
     assert client.get("/facturas/mias").status_code == 403  # el admin no tiene estado de cuenta
     for numero, dia in [("TEST-0001", "10"), ("TEST-0002", "11"), ("TEST-0003", "12")]:
-        pesada(proveedor, f"2025-03-{dia}")
-        client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id, "numero_factura": numero,
-                                        "fecha_desde": f"2025-03-{dia}", "fecha_hasta": f"2025-03-{dia}", "total": 100.1})
+        facturar(proveedor, pesada(proveedor, f"2025-03-{dia}"), numero_factura=numero, total=100.1)
     ids = {f["numero_factura"]: f["id"] for f in client.get(f"/facturas/?supplier_id={proveedor.id}").json()}
     client.patch(f"/facturas/{ids['TEST-0001']}/pago", json={"pagado": True, "metodo_pago": "Efectivo"})
     client.patch(f"/facturas/{ids['TEST-0003']}/anular", json={"motivo": "Total mal cargado"})
@@ -233,7 +243,8 @@ def test_pagar_pesada_sin_facturar_y_queda_fuera_de_la_factura(session, proveedo
     assert r.status_code == 200, r.text
     assert (r.json()["pagado"], r.json()["metodo_pago"], r.json()["monto_pagado"]) == (True, "Efectivo", 150000.46)
 
-    factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
+    assert facturar(proveedor, pagada, otra).status_code == 409  # la pagada ya no se factura
+    factura = facturar(proveedor, otra).json()
     assert factura["cantidad_tickets"] == 1
     assert (ticket(pagada)["facturado"], ticket(otra)["factura_id"]) == (False, factura["id"])
 
@@ -252,7 +263,7 @@ def test_se_paga_pesada_abierta_y_queda_fuera_de_la_factura(session, proveedor):
     r = client.patch(f"/tickets/{abierta}/pago", json={"pagado": True, "metodo_pago": "Efectivo", "monto": 10})
     assert r.status_code == 200, r.text
     assert (r.json()["estado"], r.json()["pagado"], r.json()["monto_pagado"]) == ("abierto", True, 10)
-    factura = client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).json()
+    factura = facturar(proveedor, otra).json()
     assert (ticket(abierta)["facturado"], ticket(otra)["factura_id"]) == (False, factura["id"])
 
 
@@ -272,7 +283,7 @@ def test_editar_con_datos_viejos_no_desengancha_la_pesada_de_su_factura(session,
     ticket_id = pesada(proveedor, "2025-03-10")
     repo = TicketRepository(session)
     leido = repo.get_ticket_by_id(ticket_id)  # todavía sin facturar
-    assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 201
+    assert facturar(proveedor, ticket_id).status_code == 201
     leido.chofer = "Otro"
     repo.update_ticket(leido)
     guardado = ticket(ticket_id)
@@ -283,7 +294,7 @@ def test_no_se_cambia_el_precio_de_una_pesada_facturada(session, proveedor):
     admin_con_base(session)
     t = pesada(proveedor, "2025-03-10")
     assert client.patch(f"/tickets/{t}/precio", json={"precio": 20000}).status_code == 200
-    assert client.post("/facturas/", json={**FACTURA, "supplier_id": proveedor.id}).status_code == 201
+    assert facturar(proveedor, t).status_code == 201
 
     r = client.patch(f"/tickets/{t}/precio", json={"precio": 1})
     assert r.status_code == 409
