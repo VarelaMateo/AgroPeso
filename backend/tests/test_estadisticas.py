@@ -25,14 +25,17 @@ def pesada(fecha, kg, proveedor="Agro SA", producto="Soja", hora=time(8, 30), fa
 
 
 class RepoFalso:
-    def __init__(self, pesadas, facturas):
-        self._pesadas, self._facturas = pesadas, facturas
+    def __init__(self, pesadas, facturas, gastos=()):
+        self._pesadas, self._facturas, self._gastos = pesadas, facturas, list(gastos)
 
     def pesadas(self, anio):
         return self._pesadas
 
     def facturas(self, anio):
         return self._facturas
+
+    def gastos(self, anio):
+        return self._gastos
 
     def tarifas(self):
         return TARIFA
@@ -41,8 +44,12 @@ class RepoFalso:
         return [2026]
 
 
-def resumen(pesadas=(), facturas=()):
-    return EstadisticasService(RepoFalso(list(pesadas), list(facturas))).resumen(2026)
+def resumen(pesadas=(), facturas=(), gastos=()):
+    return EstadisticasService(RepoFalso(list(pesadas), list(facturas), gastos)).resumen(2026)
+
+
+def gasto(fecha, monto, categoria="Luz", pagado=True):
+    return {"fecha": fecha, "categoria": categoria, "monto": monto, "pagado": pagado}
 
 
 # --- Seguridad ---
@@ -72,8 +79,11 @@ def test_anio_sin_datos_da_ceros_sin_dividir_por_cero():
     r = resumen()
     assert r["kpis"] == {"kg_netos": 0, "toneladas": 0, "camiones": 0, "promedio_camiones_mes": 0,
                          "promedio_kg_camion": 0, "total_facturado": 0, "promedio_facturado_mes": 0,
-                         "total_cobrado": 0, "total_esperado": 0, "pendiente_cobro": 0, "tickets_sin_facturar": 0}
+                         "total_cobrado": 0, "total_esperado": 0, "pendiente_cobro": 0, "tickets_sin_facturar": 0,
+                         "total_gastos": 0, "gastos_pagados": 0, "gastos_pendientes": 0, "neto_actual": 0,
+                         "neto_esperado": 0}
     assert len(r["meses"]) == 12 and r["top_volumen"] == [] and r["productos"] == []
+    assert r["gastos_por_categoria"] == []
 
 
 def test_totales_y_promedios():
@@ -181,6 +191,22 @@ def test_repositorio_incluye_el_primer_y_el_ultimo_dia_del_anio(session, proveed
     assert fechas == [date(2033, 1, 1), date(2033, 12, 31)]
 
 
+def test_repositorio_trae_los_gastos_del_anio(session):
+    from models.gasto_model import GastoDB
+    from repository.estadisticas_repository import EstadisticasRepository
+
+    session.add_all([
+        GastoDB(fecha=date(2035, 1, 1), categoria="Luz", monto=100.5, pagado=True, metodo_pago="Efectivo"),
+        GastoDB(fecha=date(2035, 12, 31), categoria="Sueldos", monto=900),
+        GastoDB(fecha=date(2036, 1, 1), categoria="Luz", monto=50),
+    ])
+    session.commit()
+    repo = EstadisticasRepository(session)
+    gastos = sorted(repo.gastos(2035), key=lambda g: g["fecha"])
+    assert [(g["categoria"], g["monto"], bool(g["pagado"])) for g in gastos] == [("Luz", 100.5, True), ("Sueldos", 900, False)]
+    assert {2035, 2036} <= set(repo.anios_con_datos())  # un año con solo gastos también se puede elegir
+
+
 def test_tarifas_y_precio_a_mano_contra_la_base(session, proveedor, producto):
     from models.ticket_model import TicketDB
     from repository.tarifa_repository import TarifaRepository
@@ -213,3 +239,30 @@ def test_guardar_tarifas_redondea_a_centavos_y_responde_numeros(session):
     assert r.status_code == 200, r.text
     assert r.json() == {"normal": 17000.01, "mas_de_55": 25000, "mas_de_60": 35000.1, "hacienda": 0.01}
     assert client.put("/tarifas/", json={"normal": 0, "mas_de_55": 1, "mas_de_60": 1, "hacienda": 1}).status_code == 422
+
+
+def test_gastos_se_restan_de_la_facturacion():
+    r = resumen(
+        facturas=[{"fecha_factura": date(2026, 2, 1), "total": 1000.0, "pagado": True},
+                  {"fecha_factura": date(2026, 3, 1), "total": 500.0, "pagado": False}],
+        gastos=[gasto(date(2026, 2, 10), 300.0), gasto(date(2026, 2, 20), 50.5, "Internet", pagado=False),
+                gasto(date(2026, 5, 3), 120.0, "Combustible")])
+    k = r["kpis"]
+    assert (k["total_gastos"], k["gastos_pagados"], k["gastos_pendientes"]) == (470.5, 420, 50.5)
+    assert k["neto_actual"] == 1000 - 420             # cobrado menos lo ya pagado
+    assert k["neto_esperado"] == 1000 + 500 - 470.5   # cobrado + pendiente menos todos los gastos
+    assert (k["total_cobrado"], k["total_esperado"]) == (1000, 1500)  # sin gastos, como antes
+    febrero, mayo = r["meses"][1], r["meses"][4]
+    assert (febrero["gastos"], febrero["gastos_pagados"], febrero["gastos_pendientes"]) == (350.5, 300, 50.5)
+    assert febrero["neto"] == 1000 - 350.5
+    assert (mayo["gastos"], mayo["neto"]) == (120, -120)  # mes sin facturación: neto negativo
+
+
+def test_gastos_por_categoria_de_mayor_a_menor():
+    r = resumen(gastos=[gasto(date(2026, 1, 5), 100.0), gasto(date(2026, 2, 5), 150.0),
+                        gasto(date(2026, 3, 1), 600.0, "Sueldos"), gasto(date(2026, 3, 9), 150.0, "Internet", pagado=False)])
+    assert r["gastos_por_categoria"] == [
+        {"categoria": "Sueldos", "monto": 600, "cantidad": 1, "porcentaje": 60},
+        {"categoria": "Luz", "monto": 250, "cantidad": 2, "porcentaje": 25},
+        {"categoria": "Internet", "monto": 150, "cantidad": 1, "porcentaje": 15},
+    ]

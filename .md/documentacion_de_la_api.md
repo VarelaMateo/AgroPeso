@@ -179,6 +179,54 @@ Todos los campos de la factura más `id` y `cantidad_tickets` (pesadas incluidas
 
 ---
 
+## Gastos
+
+Lo que paga la báscula (luz, internet, sueldos, combustible...). Cada gasto está **pagado** (con su método) o **pendiente**; si tiene vencimiento, la pantalla `gastos.html` lo marca como vencido o por vencer. Se puede editar y borrar.
+
+#### Endpoints (todos solo admin: `403` para clientes y empleados, `401` sin token)
+
+| Método | Ruta | Descripción | Respuesta |
+|---|---|---|---|
+| **GET** | `/gastos/` | Todos los gastos, del más nuevo al más viejo (por `fecha`) | `list[GastoResponse]` (200) |
+| **POST** | `/gastos/` | Carga un gasto | `GastoResponse` (201) |
+| **PUT** | `/gastos/{gasto_id}` | Edita un gasto (reemplaza todos los campos) | `GastoResponse` (200) |
+| **PATCH** | `/gastos/{gasto_id}/pago` | Lo marca pagado (o lo vuelve a pendiente) | `GastoResponse` (200) |
+| **DELETE** | `/gastos/{gasto_id}` | Lo borra | 204 |
+
+Gasto inexistente: `404`.
+
+#### `GastoCreate` (rechaza campos extra, recorta espacios; un texto vacío cuenta como `null`)
+
+| Campo | Tipo | Obligatorio | Regla |
+|---|---|---|---|
+| `fecha` | fecha | Sí | `YYYY-MM-DD` |
+| `categoria` | texto | Sí | 1 a 50 caracteres. Libre: la pantalla sugiere las ya usadas y unas comunes (Luz, Sueldos...) |
+| `monto` | número | Sí | Mayor a 0, se redondea a 2 decimales |
+| `descripcion` | texto | No | Hasta 200 caracteres |
+| `periodo` | texto | No | El mes que paga una factura mensual: `YYYY-MM` (`422` si no) |
+| `numero_factura` | texto | No | Hasta 50 caracteres |
+| `vencimiento` | fecha | No | `YYYY-MM-DD` |
+| `pagado` | booleano | No | Por defecto `false` (pendiente) |
+| `metodo_pago` | texto | Si `pagado` | `Efectivo`, `Transferencia`, `Cheque`, `E-Cheq` o `Cuenta Corriente`. Obligatorio si está pagado (`422`); si está pendiente no se guarda |
+
+```json
+{ "fecha": "2026-12-05", "categoria": "Luz", "monto": 185000.50, "descripcion": "EPE báscula",
+  "periodo": "2026-11", "numero_factura": "0003-00012345", "vencimiento": "2026-12-20",
+  "pagado": false }
+```
+
+#### `GastoPagoUpdate` (rechaza campos extra)
+
+```json
+{ "pagado": true, "metodo_pago": "Transferencia" }
+```
+
+#### `GastoResponse`
+
+Todos los campos de `GastoCreate` más `id`.
+
+---
+
 ## Proveedores
 
 #### Endpoints

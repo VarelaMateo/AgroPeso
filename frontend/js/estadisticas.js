@@ -1,9 +1,9 @@
-// estadisticas.js: volumen, rankings y facturación del año (solo admin)
+// estadisticas.js: volumen, rankings, facturación y gastos del año (solo admin)
 
 const API_ESTADISTICAS = `${API_BASE}/estadisticas/`;
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
                "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const COLORES = { verde: "#8bc34a", azul: "#2196f3", ambar: "#ffb300", texto: "#e8ebe9",
+const COLORES = { verde: "#8bc34a", azul: "#2196f3", ambar: "#ffb300", rojo: "#ef5350", texto: "#e8ebe9",
                   suave: "#9aa39e", grilla: "#2d3230" };
 const PALETA = ["#8bc34a", "#2196f3", "#ffb300", "#ab47bc", "#26a69a", "#ef5350", "#8d6e63", "#78909c"];
 
@@ -58,10 +58,10 @@ function llenarAnios(anios, elegido) {
 
 // Tarjetas de indicadores
 
-function tarjetaKpi(titulo, valor, detalle) {
+function tarjetaKpi(titulo, valor, detalle, claseValor = "") {
     const tarjeta = document.createElement("div");
     tarjeta.className = "tarjeta";
-    const partes = [["kpi-titulo", titulo], ["kpi-valor", valor], ["kpi-detalle", detalle]];
+    const partes = [["kpi-titulo", titulo], [`kpi-valor ${claseValor}`, valor], ["kpi-detalle", detalle]];
     tarjeta.append(...partes.map(([clase, texto]) => {
         const div = document.createElement("div");
         div.className = clase;
@@ -72,13 +72,17 @@ function tarjetaKpi(titulo, valor, detalle) {
 }
 
 function pintarKpis(k) {
+    // Volumen operado no se muestra: va a ir en la pantalla del cliente (otro ticket)
     $("kpis").replaceChildren(
-        tarjetaKpi("Volumen operado", `${toneladas(k.kg_netos)} tn`, `Media: ${kilos(k.promedio_kg_camion)} por camión`),
         tarjetaKpi("Flujo de camiones", numero(k.camiones), `Media: ${numero(k.promedio_camiones_mes)} camiones por mes`),
         tarjetaKpi("Facturación actual", pesos(k.total_cobrado), "Lo que ya se cobró en el año"),
-        tarjetaKpi("Facturación anual esperada", pesos(k.total_esperado), "Cobrado + pendiente de liquidar"),
+        // La anual se muestra neta: cobrado + pendiente menos todos los gastos del año
+        tarjetaKpi("Facturación anual esperada", pesos(k.neto_esperado),
+                   `Cobrado + pendiente ${pesos(k.total_esperado)} − gastos ${pesos(k.total_gastos)}`),
         tarjetaKpi("Pendiente de liquidar", pesos(k.pendiente_cobro),
                    `Incluye ${numero(k.tickets_sin_facturar)} pesadas sin facturar a su precio`),
+        tarjetaKpi("Gastos anuales", pesos(k.total_gastos),
+                   k.gastos_pendientes ? `${pesos(k.gastos_pendientes)} todavía sin pagar` : "Todos pagados", "kpi-rojo"),
     );
 }
 
@@ -151,6 +155,33 @@ function pintarGraficos(datos) {
         },
     });
 
+    dibujar("g-gastos", {
+        type: "bar",
+        data: {
+            labels: cortos,
+            datasets: [
+                { label: "Pagado", data: meses.map((m) => m.gastos_pagados), backgroundColor: COLORES.rojo },
+                { label: "Sin pagar", data: meses.map((m) => m.gastos_pendientes), backgroundColor: COLORES.ambar },
+            ],
+        },
+        options: {
+            interaction: { mode: "index", intersect: false },
+            plugins: { tooltip: { callbacks: {
+                label: (c) => `${c.dataset.label}: ${pesos(c.raw)}`,
+                footer: (items) => `Total: ${pesos(meses[items[0].dataIndex].gastos)}`,
+            } } },
+            scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true } },
+        },
+    });
+
+    // De mayor a menor (así lo manda la API): la primera barra es la categoría que más se gastó
+    const categorias = datos.gastos_por_categoria;
+    barrasHorizontales("g-gastos-categoria", categorias.map((c) => c.categoria), categorias.map((c) => c.monto),
+        COLORES.rojo, (monto, i) => `${pesos(monto)} (${numero(categorias[i].porcentaje)} %) · ${numero(categorias[i].cantidad)} gastos`);
+    $("ayuda-gastos").textContent = categorias.length
+        ? `La que más pesó en ${datos.anio}: ${categorias[0].categoria}, ${pesos(categorias[0].monto)} (${numero(categorias[0].porcentaje)} % de los gastos).`
+        : `No hay gastos cargados en ${datos.anio}.`;
+
     barrasHorizontales("g-top-volumen", datos.top_volumen.map((p) => p.proveedor),
         datos.top_volumen.map((p) => p.kg_netos / 1000), COLORES.verde, (tn, i) => `${numero(tn)} tn (${numero(datos.top_volumen[i].porcentaje)} %)`);
     barrasHorizontales("g-top-viajes", datos.top_viajes.map((p) => p.proveedor),
@@ -190,20 +221,23 @@ function pintarGraficos(datos) {
 
 // Tabla resumen
 
-function filaMes(nombre, camiones, kg, promedio, facturado, cobrado) {
+function filaMes(nombre, camiones, kg, promedio, facturado, cobrado, gastos) {
     const tr = document.createElement("tr");
+    const neto = facturado - gastos;
     tr.append(celda(nombre), celda(numero(camiones), "numero"), celda(toneladas(kg), "numero"),
-              celda(kilos(promedio), "numero"), celda(pesos(facturado), "numero"), celda(pesos(cobrado), "numero"));
+              celda(kilos(promedio), "numero"), celda(pesos(facturado), "numero"), celda(pesos(cobrado), "numero"),
+              celda(pesos(gastos), "numero"), celda(pesos(neto), neto < 0 ? "numero negativo" : "numero"));
     return tr;
 }
 
 function pintarTabla(datos) {
     $("tabla-meses").replaceChildren(...datos.meses.map((m) =>
-        filaMes(MESES[m.mes - 1], m.camiones, m.kg_netos, m.promedio_kg_camion, m.facturado, m.cobrado)));
+        filaMes(MESES[m.mes - 1], m.camiones, m.kg_netos, m.promedio_kg_camion, m.facturado, m.cobrado, m.gastos)));
     const k = datos.kpis;
     const cobrado = datos.meses.reduce((suma, m) => suma + m.cobrado, 0);
     $("tabla-totales").replaceChildren(
-        filaMes("TOTALES Y PROMEDIOS ANUALES", k.camiones, k.kg_netos, k.promedio_kg_camion, k.total_facturado, cobrado));
+        filaMes("TOTALES Y PROMEDIOS ANUALES", k.camiones, k.kg_netos, k.promedio_kg_camion, k.total_facturado, cobrado,
+                k.total_gastos));
 }
 
 // Carga
@@ -224,11 +258,11 @@ async function cargar(anio) {
         llenarAnios(datos.anios, datos.anio);
         pintarKpis(datos.kpis);
         pintarTabla(datos);
-        const vacio = datos.kpis.camiones === 0 && datos.kpis.total_facturado === 0;
+        const vacio = datos.kpis.camiones === 0 && datos.kpis.total_facturado === 0 && datos.kpis.total_gastos === 0;
         $("panel-graficos").style.display = vacio ? "none" : "";
         if (vacio) {
             destruirGraficos();
-            mostrarMensaje(`No hay pesadas cerradas ni facturas en ${datos.anio}.`, "ok");
+            mostrarMensaje(`No hay pesadas cerradas, facturas ni gastos en ${datos.anio}.`, "ok");
         } else {
             pintarGraficos(datos);
         }

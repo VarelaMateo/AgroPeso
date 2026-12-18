@@ -6,6 +6,7 @@ from sqlalchemy import insert
 from sqlalchemy.dialects import mysql
 
 from models.factura_model import FacturaDB
+from models.gasto_model import GastoDB
 from models.products import Product
 from models.suppliers import Supplier
 from models.tarifa_model import TarifaDB
@@ -16,7 +17,7 @@ from utils.hora_local import ahora as ahora_local, hoy as hoy_local
 
 # Orden de las tablas: primero las que no dependen de otras (por las claves foráneas)
 TABLAS = [Supplier.__table__, Product.__table__, UserDB.__table__, FacturaDB.__table__, TicketDB.__table__,
-          TicketCambioDB.__table__, TarifaDB.__table__]
+          TicketCambioDB.__table__, TarifaDB.__table__, GastoDB.__table__]
 
 
 def nombre_de_backup(dia: date) -> str:
