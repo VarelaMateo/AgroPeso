@@ -132,13 +132,11 @@ class TicketService:
         return actualizado
 
     def registrar_pago(self, ticket_id: int, pagado: bool, metodo_pago: Optional[str], monto: Optional[float]) -> Ticket:
-        """Pago por separado de una pesada cerrada que no está en una factura (la factura se paga completa)."""
+        """Pago por separado de una pesada (cerrada o abierta) que no está en una factura (la factura se paga completa)."""
         ticket = self.obtener_ticket(ticket_id)
         self._no_anulado(ticket)
         if ticket.facturado:
             raise TicketFacturadoError(f"El ticket {ticket_id} ya esta facturado: se paga con su factura")
-        if ticket.estado != EstadoTicket.CERRADO:
-            raise ReglaNegocioError(f"El ticket {ticket_id} esta abierto: solo se pagan pesadas cerradas")
         ticket.pagado = pagado
         ticket.metodo_pago = metodo_pago
         ticket.monto_pagado = monto

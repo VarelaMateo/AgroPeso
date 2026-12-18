@@ -21,14 +21,15 @@ class EstadisticasRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    def pesadas_cerradas(self, anio: int) -> list[dict]:
+    def pesadas(self, anio: int) -> list[dict]:
+        """Las no anuladas del año: las cerradas suman camiones y kilos; las abiertas, solo plata (se cobran igual)."""
         filas = self.session.execute(
-            select(TicketDB.fecha, TicketDB.hora, TicketDB.peso_neto, TicketDB.peso_bruto, TicketDB.facturado,
+            select(TicketDB.fecha, TicketDB.hora, TicketDB.estado, TicketDB.peso_neto, TicketDB.peso_bruto, TicketDB.facturado,
                    TicketDB.pagado, TicketDB.monto_pagado, TicketDB.precio,
                    Supplier.name.label("proveedor"), Product.name.label("producto"))
             .join(Supplier, TicketDB.supplier_id == Supplier.id)
             .outerjoin(Product, TicketDB.product_id == Product.id)
-            .where(TicketDB.estado == EstadoTicket.CERRADO.value, _del_anio(TicketDB.fecha, anio))
+            .where(TicketDB.estado != EstadoTicket.ANULADO.value, _del_anio(TicketDB.fecha, anio))
         ).mappings()
         return [dict(f) for f in filas]
 
@@ -44,7 +45,7 @@ class EstadisticasRepository:
 
     def anios_con_datos(self) -> list[int]:
         anios = union(
-            select(extract("year", TicketDB.fecha)).where(TicketDB.estado == EstadoTicket.CERRADO.value),
+            select(extract("year", TicketDB.fecha)).where(TicketDB.estado != EstadoTicket.ANULADO.value),
             select(extract("year", FacturaDB.fecha_factura)).where(FacturaDB.anulada.is_(False)),
         )
         return sorted((int(a) for a in self.session.scalars(anios) if a is not None), reverse=True)

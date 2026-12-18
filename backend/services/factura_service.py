@@ -12,18 +12,20 @@ class FacturaService:
         self.repository = repository
         self.supplier_repository = supplier_repository
 
-    def crear_factura(self, factura: Factura) -> Factura:
+    def crear_factura(self, factura: Factura, ticket_ids: list[int]) -> Factura:
+        """Factura las pesadas elegidas a mano; el período va de la primera a la última."""
         if self.supplier_repository.get_supplier_by_id(factura.supplier_id) is None:
             raise ReferenciaNoEncontradaError(f"No existe el proveedor con id {factura.supplier_id}")
         if self.repository.get_factura_by_numero(factura.numero_factura) is not None:
             raise FacturaDuplicadaError(f"Ya existe la factura '{factura.numero_factura}'")
 
-        creada = self.repository.crear_factura(factura)
-        if creada is None:
-            raise ReglaNegocioError(
-                f"No hay pesadas cerradas sin facturar ni pagar de ese proveedor entre el "
-                f"{factura.fecha_desde.strftime('%d/%m/%Y')} y el {factura.fecha_hasta.strftime('%d/%m/%Y')}")
-        return creada
+        fechas = self.repository.fechas_de_pesadas(factura.supplier_id, ticket_ids)
+        ajenas = sorted(set(ticket_ids) - fechas.keys())
+        if ajenas:
+            raise ReglaNegocioError(f"Las pesadas {ajenas} no existen o no son de ese proveedor")
+        factura.fecha_desde = min(fechas.values())
+        factura.fecha_hasta = max(fechas.values())
+        return self.repository.crear_factura(factura, ticket_ids)
 
     def obtener_facturas(self, supplier_id: Optional[int] = None) -> list[Factura]:
         return self.repository.get_all_facturas(supplier_id)
