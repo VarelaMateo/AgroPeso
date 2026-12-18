@@ -7,7 +7,7 @@ from config.database import get_db
 from models.user_model import UsuarioActual
 from models.suppliers import SupplierEntity
 from repository.supplier_repository import SupplierRepository
-from schemas.supplier_schema import SupplierCreate, SupplierResponse
+from schemas.supplier_schema import SupplierContacto, SupplierCreate, SupplierResponse
 from services.supplier_service import SupplierService
 from utils.exceptions import ProveedorDuplicadoError, ReferenciaNoEncontradaError, ReglaNegocioError
 
@@ -34,6 +34,18 @@ def modificar_proveedor(supplier_id: int, datos: SupplierCreate, db: Session = D
     exigir_admin(user)
     try:
         return SupplierService(SupplierRepository(db)).modificar_proveedor(supplier_id, datos.name)
+    except ReferenciaNoEncontradaError as e:
+        raise HTTPException(status_code = 404, detail = str(e))
+    except ProveedorDuplicadoError as e:
+        raise HTTPException(status_code = 409, detail = str(e))
+
+
+@router.patch("/{supplier_id}/contacto", response_model = SupplierResponse)
+def modificar_contacto(supplier_id: int, datos: SupplierContacto, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    """CUIT y teléfono del proveedor. Los dos son opcionales: vacío o null borra el dato."""
+    exigir_admin(user)
+    try:
+        return SupplierService(SupplierRepository(db)).modificar_contacto(supplier_id, datos.cuit, datos.telefono)
     except ReferenciaNoEncontradaError as e:
         raise HTTPException(status_code = 404, detail = str(e))
     except ProveedorDuplicadoError as e:

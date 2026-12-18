@@ -105,6 +105,10 @@
 .tema-oscuro .titulo-tarjeta { margin: 0; font-size: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
 .tema-oscuro .ayuda { margin: 4px 0 14px; font-size: 13px; color: var(--texto-suave); }
 
+/* Datos de la empresa arriba de las pesadas de un proveedor (facturas.html) */
+.tema-oscuro .datos-empresa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin: 4px 0 12px; }
+.tema-oscuro .dato-etiqueta { font-size: 13px; color: var(--texto-suave); }
+
 /* ---------- Filtros ---------- */
 
 .tema-oscuro .barra-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }

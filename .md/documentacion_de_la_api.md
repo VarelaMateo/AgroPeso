@@ -188,6 +188,7 @@ Todos los campos de la factura más `id` y `cantidad_tickets` (pesadas incluidas
 | GET | `/suppliers/` | Lista los proveedores, ordenados por nombre | `list[SupplierResponse]` (200) |
 | POST | `/suppliers/` | Crea un proveedor. Si el nombre ya existe (sin distinguir mayúsculas) responde 409 | `SupplierResponse` (201) |
 | PUT | `/suppliers/{id}` | Renombra un proveedor. 404 si no existe; 409 si el nombre es de otro proveedor | `SupplierResponse` (200) |
+| PATCH | `/suppliers/{id}/contacto` | Guarda CUIT y teléfono (`SupplierContacto`). Los dos son opcionales: vacío o `null` borra el dato. 404 si no existe; 409 si el CUIT es de otro proveedor; 422 si el formato no es válido | `SupplierResponse` (200) |
 | DELETE | `/suppliers/{id}` | Borra un proveedor. 404 si no existe; 409 si tiene tickets, facturas o clientes | sin cuerpo (204) |
 
 #### Autorización y Permisos en Proveedores
@@ -197,6 +198,7 @@ Todos los campos de la factura más `id` y `cantidad_tickets` (pesadas incluidas
 | `GET /suppliers/` | ✅ | ✅ | 401 |
 | `POST /suppliers/` | ✅ | 403 | 401 |
 | `PUT /suppliers/{id}` | ✅ | 403 | 401 |
+| `PATCH /suppliers/{id}/contacto` | ✅ | 403 | 401 |
 | `DELETE /suppliers/{id}` | ✅ | 403 | 401 |
 
 ---
@@ -367,6 +369,10 @@ SET FOREIGN_KEY_CHECKS = 1;
 | `SupplierCreate` | `name` | texto | Obligatorio, sin espacios en los extremos, no vacío, máx 200 caracteres. (Forbid extra) |
 | `SupplierResponse` | `id` | entero | Asignado por la base de datos |
 | `SupplierResponse` | `name` | texto | Nombre del proveedor |
+| `SupplierResponse` | `cuit` | texto o null | 11 números, sin guiones |
+| `SupplierResponse` | `telefono` | texto o null | Teléfono de contacto (columna `phone`) |
+| `SupplierContacto` | `cuit` | texto o null | Opcional. Acepta con o sin guiones/espacios; se guarda con los 11 números. Único entre proveedores. (Forbid extra) |
+| `SupplierContacto` | `telefono` | texto o null | Opcional. Hasta 20 caracteres: números, espacios, `+`, `-` y paréntesis |
 
 **Ejemplo de creación (`POST /suppliers/`):**
 

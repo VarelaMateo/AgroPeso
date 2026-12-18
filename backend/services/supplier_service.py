@@ -31,6 +31,15 @@ class SupplierService:
             raise ProveedorDuplicadoError(f"Ya existe un proveedor con el nombre '{name}'")
         return self.repository.update_supplier(SupplierEntity(name = name, id = supplier_id))
 
+    def modificar_contacto(self, supplier_id: int, cuit, telefono) -> SupplierEntity:
+        """CUIT y teléfono son opcionales; None borra el dato. El CUIT no puede repetirse."""
+        self._existente(supplier_id)
+        if cuit is not None:
+            otro = self.repository.get_supplier_by_cuit(cuit)
+            if otro is not None and otro.id != supplier_id:
+                raise ProveedorDuplicadoError(f"El CUIT {cuit} ya es de '{otro.name}'")
+        return self.repository.update_contacto(supplier_id, cuit, telefono)
+
     def eliminar_proveedor(self, supplier_id: int) -> None:
         """Solo se borra si nada lo usa: los tickets, facturas y clientes viejos no pueden quedar sin proveedor."""
         proveedor = self._existente(supplier_id)
