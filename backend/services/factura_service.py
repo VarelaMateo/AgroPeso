@@ -21,7 +21,7 @@ class FacturaService:
         creada = self.repository.crear_factura(factura)
         if creada is None:
             raise ReglaNegocioError(
-                f"No hay pesadas cerradas sin facturar ni pagar de ese proveedor entre el "
+                f"No hay pesadas sin facturar ni pagar de ese proveedor entre el "
                 f"{factura.fecha_desde.strftime('%d/%m/%Y')} y el {factura.fecha_hasta.strftime('%d/%m/%Y')}")
         return creada
 

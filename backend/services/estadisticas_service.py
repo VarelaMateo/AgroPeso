@@ -1,6 +1,7 @@
 from collections import Counter, defaultdict
 
 from models.tarifa_model import precio_predeterminado
+from models.ticket_model import EstadoTicket
 from repository.estadisticas_repository import EstadisticasRepository
 
 TOP = 10  # proveedores que entran en cada ranking
@@ -19,7 +20,7 @@ class EstadisticasService:
         self.repository = repository
 
     def resumen(self, anio: int) -> dict:
-        pesadas = self.repository.pesadas_cerradas(anio)
+        pesadas = self.repository.pesadas(anio)
         facturas = self.repository.facturas(anio)
         tarifa = self.repository.tarifas()
         meses = [{"mes": m, "camiones": 0, "kg_netos": 0, "facturado": 0.0, "cobrado": 0.0, "pendiente": 0.0}
@@ -30,20 +31,23 @@ class EstadisticasService:
         franja_horaria = [0] * 24
         sin_hora = sin_facturar = 0
 
+        camiones = 0
         for p in pesadas:
-            kg = p["peso_neto"] or 0
             mes = meses[p["fecha"].month - 1]
-            mes["camiones"] += 1
-            mes["kg_netos"] += kg
-            kg_por_proveedor[p["proveedor"]] += kg
-            viajes_por_proveedor[p["proveedor"]] += 1
-            producto = por_producto[p["producto"] or "Sin producto"]
-            producto["kg_netos"] += kg
-            producto["camiones"] += 1
-            if p["hora"] is None:
-                sin_hora += 1  # tickets anteriores a la columna hora
-            else:
-                franja_horaria[p["hora"].hour] += 1
+            if p["estado"] == EstadoTicket.CERRADO.value:  # la abierta no tiene kilos: solo cuenta su plata
+                camiones += 1
+                kg = p["peso_neto"] or 0
+                mes["camiones"] += 1
+                mes["kg_netos"] += kg
+                kg_por_proveedor[p["proveedor"]] += kg
+                viajes_por_proveedor[p["proveedor"]] += 1
+                producto = por_producto[p["producto"] or "Sin producto"]
+                producto["kg_netos"] += kg
+                producto["camiones"] += 1
+                if p["hora"] is None:
+                    sin_hora += 1  # tickets anteriores a la columna hora
+                else:
+                    franja_horaria[p["hora"].hour] += 1
             if p["pagado"]:  # pago aparte sin factura: es plata cobrada en el mes de la pesada
                 monto = p["monto_pagado"] or 0
                 mes["facturado"] += monto
@@ -65,7 +69,6 @@ class EstadisticasService:
                 mes[clave] = round(mes[clave], 2)
 
         kg_total = sum(m["kg_netos"] for m in meses)
-        camiones = len(pesadas)
         facturado = round(sum(m["facturado"] for m in meses), 2)
         meses_con_camiones = sum(1 for m in meses if m["camiones"])
         meses_con_facturacion = sum(1 for m in meses if m["facturado"])

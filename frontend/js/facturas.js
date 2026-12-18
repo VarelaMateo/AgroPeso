@@ -127,8 +127,14 @@ function opcionesDeMetodo(select) {
 
 // Período y pesadas
 
-// Una pesada pagada por separado ya no se factura
-const pendienteDeFacturar = (t) => t.estado === "cerrado" && !t.facturado && !t.pagado;
+// Abiertas y cerradas se facturan igual (la abierta se cobra aunque el camión no vuelva);
+// una pesada pagada por separado ya no se factura. Las anuladas ya se descartan al cargar
+const pendienteDeFacturar = (t) => t.estado !== "anulado" && !t.facturado && !t.pagado;
+const sumaNeto = (lista) => lista.reduce((suma, t) => suma + (t.peso_neto ?? 0), 0);  // la abierta no tiene neto
+const textoAbiertas = (lista) => {
+    const n = lista.filter((t) => t.estado === "abierto").length;
+    return n === 0 ? "" : ` (${n} ${n === 1 ? "abierta" : "abiertas"})`;
+};
 const rangoCompleto = () => fechaDesde.value !== "" && fechaHasta.value !== "";
 const rangoInvalido = () => rangoCompleto() && fechaDesde.value > fechaHasta.value;
 
@@ -150,7 +156,6 @@ function pesadasAFacturar() {
 function cartelDeProveedor(propios) {
     const pendientes = propios.filter(pendienteDeFacturar).length;
     if (pendientes > 0) return crearCartel(`${pendientes} sin facturar`, "cartel-rojo");
-    if (propios.some((t) => t.estado === "abierto")) return crearCartel("Solo abiertas", "cartel-neutro");
     // Lo que queda sin facturar son pesadas ya pagadas por separado
     if (propios.length > 0) return crearCartel("Todo pagado", "cartel-verde");
     return crearCartel("Nada para facturar", "cartel-azul");
@@ -166,7 +171,6 @@ function renderizarResumen() {
     }
     tablaResumen.replaceChildren(...visibles.map((p) => {
         const propios = tickets.filter((t) => t.supplier_id === p.id);
-        const abiertos = propios.filter((t) => t.estado === "abierto").length;
         const fila = document.createElement("tr");
         fila.className = "fila-proveedor";
         fila.title = `Ver las pesadas y facturas de ${p.name}`;
@@ -175,7 +179,7 @@ function renderizarResumen() {
         nombre.textContent = p.name;
         fila.append(
             celdaCon(nombre),
-            crearCelda(abiertos > 0 ? `${propios.length} (${abiertos} ${abiertos === 1 ? "abierta" : "abiertas"})` : String(propios.length)),
+            crearCelda(`${propios.length}${textoAbiertas(propios)}`),
             celdaCon(cartelDeProveedor(propios)),
         );
         return fila;
@@ -200,9 +204,8 @@ function renderizarDetalle() {
     }
     const propios = tickets.filter((t) => t.supplier_id === proveedorElegido.id && enRango(t));
     const pendientes = propios.filter(pendienteDeFacturar);
-    const neto = pendientes.reduce((suma, t) => suma + t.peso_neto, 0);
     resumen.textContent = `${propios.length} ${propios.length === 1 ? "pesada" : "pesadas"} · ` +
-        `${pendientes.length} cerradas sin facturar · neto pendiente: ${formatoKilos(neto)}`;
+        `${pendientes.length} sin facturar${textoAbiertas(pendientes)} · neto pendiente: ${formatoKilos(sumaNeto(pendientes))}`;
     if (propios.length === 0) {
         mostrarFilaUnica(tablaDetalle, fechaDesde.value || fechaHasta.value
             ? "No hay pesadas en ese rango de fechas" : "Este proveedor no tiene pesadas", 9);
@@ -229,7 +232,8 @@ function renderizarDetalle() {
     }));
 }
 
-// Precio: misma regla que precio_predeterminado() en backend/models/tarifa_model.py
+// Precio: misma regla que precio_predeterminado() en backend/models/tarifa_model.py.
+// La abierta no tiene bruto: va a tarifa normal (si era un camión pesado, se le pone el precio a mano)
 function precioPredeterminado(t) {
     if (productosPorId[t.product_id] === PRODUCTO_HACIENDA) return tarifa.hacienda;
     if (t.peso_bruto > 60000) return tarifa.mas_de_60;
@@ -239,9 +243,9 @@ function precioPredeterminado(t) {
 
 const precioDe = (t) => t.precio ?? precioPredeterminado(t);
 
-// Solo se edita mientras está cerrada sin pagar ni facturar; vacío vuelve al predeterminado
+// Solo se edita mientras está sin pagar ni facturar (abierta o cerrada); vacío vuelve al predeterminado
 function celdaDePrecio(t) {
-    if (t.estado !== "cerrado" || t.facturado || t.pagado) return crearCelda("—");
+    if (t.facturado || t.pagado) return crearCelda("—");
     const campo = document.createElement("input");
     campo.type = "number";
     campo.min = "0.01";
@@ -265,7 +269,7 @@ async function guardarPrecio(t, valor) {
     await recargarTickets();
 }
 
-// Facturada: se paga con su factura (bloqueado). Abierta: todavía no se puede pagar
+// Facturada: se paga con su factura (bloqueado). Abierta o cerrada sin facturar: se paga sola
 function celdaDePago(t) {
     const celda = celdaCon();
     celda.style.whiteSpace = "nowrap";
@@ -273,8 +277,7 @@ function celdaDePago(t) {
     else if (t.pagado) {
         celda.append(`${t.metodo_pago} · $ ${formatoPesos(t.monto_pagado)} `,
             crearBoton("Quitar pago", "boton-gris", () => quitarPagoPesada(t)));
-    } else if (t.estado === "cerrado") celda.append(crearBoton("Registrar pago", "boton-principal", () => abrirPagoPesada(t)));
-    else celda.textContent = "—";
+    } else celda.append(crearBoton("Registrar pago", "boton-principal", () => abrirPagoPesada(t)));
     return celda;
 }
 
@@ -323,7 +326,7 @@ function actualizarBotonGenerar() {
     if (proveedorElegido === null) btnGenerar.title = "Elegí un proveedor";
     else if (!rangoCompleto()) btnGenerar.title = "Elegí las fechas Desde y Hasta";
     else if (rangoInvalido()) btnGenerar.title = "La fecha Desde es posterior a Hasta";
-    else if (cantidad === 0) btnGenerar.title = "No hay pesadas cerradas sin facturar en ese período";
+    else if (cantidad === 0) btnGenerar.title = "No hay pesadas sin facturar en ese período";
     else btnGenerar.title = `Facturar ${cantidad} ${cantidad === 1 ? "pesada" : "pesadas"} de ${proveedorElegido.name}`;
 }
 
@@ -435,10 +438,9 @@ const cerrarModal = (modal) => { modal.style.display = "none"; };
 function abrirGenerar() {
     const lote = pesadasAFacturar();
     if (lote.length === 0) return;
-    const neto = lote.reduce((suma, t) => suma + t.peso_neto, 0);
     $("factura-resumen").textContent =
         `${proveedorElegido.name} · del ${formatoFecha(fechaDesde.value)} al ${formatoFecha(fechaHasta.value)} · ` +
-        `${lote.length} ${lote.length === 1 ? "pesada cerrada" : "pesadas cerradas"} · ${formatoKilos(neto)} netos`;
+        `${lote.length} ${lote.length === 1 ? "pesada" : "pesadas"}${textoAbiertas(lote)} · ${formatoKilos(sumaNeto(lote))} netos`;
     $("form-factura").reset();
     $("factura-fecha").value = fechaDeHoy();
     $("factura-total").value = Math.round(lote.reduce((suma, t) => suma + precioDe(t), 0) * 100) / 100;

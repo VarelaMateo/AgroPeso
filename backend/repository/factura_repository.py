@@ -24,7 +24,8 @@ class FacturaRepository:
         return self._consultar(FacturaDB.supplier_id == supplier_id) if supplier_id is not None else self._consultar()
 
     def crear_factura(self, factura: Factura) -> Optional[Factura]:
-        """Crea la factura y le asigna las pesadas cerradas, sin facturar y sin pagar por separado del proveedor en el período,
+        """Crea la factura y le asigna las pesadas no anuladas (cerradas y abiertas: la abierta se cobra igual
+        aunque el camión no vuelva), sin facturar y sin pagar por separado del proveedor en el período,
         todo en una sola transacción. Si no había pesadas para facturar, no guarda nada y devuelve None;
         si no son tantas como factura.cantidad_tickets (con las que se calculó el total), no guarda nada y lanza error."""
         factura_db = FacturaDB(
@@ -46,7 +47,7 @@ class FacturaRepository:
             .where(TicketDB.supplier_id == factura.supplier_id,
                    TicketDB.fecha >= factura.fecha_desde,
                    TicketDB.fecha <= factura.fecha_hasta,
-                   TicketDB.estado == EstadoTicket.CERRADO.value,
+                   TicketDB.estado != EstadoTicket.ANULADO.value,
                    TicketDB.facturado.is_(False),
                    TicketDB.pagado.is_(False))  # ya pagada por separado: no se cobra dos veces
             .values(facturado=True, factura_id=factura_db.id)

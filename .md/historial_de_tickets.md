@@ -1611,3 +1611,18 @@ Al ver las pesadas de un cliente en Facturación no había datos de la empresa, 
 
 - `pytest`: 288 pasan (17 nuevos: validaciones del esquema, servicio con base real, endpoint 200/404/409/422 y 403 para cliente y empleado).
 - En el navegador con el backend local: se guarda, se ve formateado, persiste al recargar, el modal muestra los errores (CUIT corto, teléfono con letras) y otro proveedor sin datos muestra "—". No se probó en celular.
+
+## MejorasVentas-043: las pesadas abiertas también se facturan y se cobran
+
+Una pesada abierta (el camión no volvió a la báscula) se cobra igual, pero solo se podían facturar o pagar las cerradas.
+
+- `POST /facturas/` toma las pesadas no anuladas del período (abiertas y cerradas), sin facturar ni pagar por separado.
+- `PATCH /tickets/{id}/pago` acepta pesadas abiertas; solo rechaza las anuladas (400) y las facturadas (409).
+- Si el camión vuelve, la abierta facturada se puede cerrar igual (`PATCH /tickets/{id}/cerrar`) y sigue en su factura.
+- Estadísticas: las abiertas suman plata (facturado, cobrado, pendiente y tickets sin facturar) pero no camiones ni kilos. `EstadisticasRepository.pesadas_cerradas` pasa a `pesadas`.
+- `facturas.html`: las abiertas entran en el lote y en el total, tienen precio editable y botón *Registrar pago*. Sin bruto, su precio predeterminado es la tarifa normal: si era un camión pesado se pone a mano. Se saca el cartel "Solo abiertas" del resumen; el detalle y el modal dicen cuántas del lote son abiertas.
+
+### Verificación
+
+- `pytest`: 291 pasan (nuevos: factura con abierta y anulada, cerrar una abierta facturada, pagar una abierta, estadísticas con abiertas).
+- En el navegador con el backend local: un proveedor con 1 cerrada y 2 abiertas muestra "3 sin facturar (2 abiertas)", el modal sugiere $ 51.000 y la factura queda con las 3 pesadas. Sin errores de consola. No se probó en celular.

@@ -19,8 +19,8 @@ TARIFA = {"normal": 17000.0, "mas_de_55": 25000.0, "mas_de_60": 35000.0, "hacien
 
 
 def pesada(fecha, kg, proveedor="Agro SA", producto="Soja", hora=time(8, 30), facturado=False, pagado=False, monto=None,
-           bruto=40000, precio=None):
-    return {"fecha": fecha, "hora": hora, "peso_neto": kg, "proveedor": proveedor, "producto": producto,
+           bruto=40000, precio=None, estado="cerrado"):
+    return {"fecha": fecha, "hora": hora, "estado": estado, "peso_neto": kg, "proveedor": proveedor, "producto": producto,
             "facturado": facturado, "pagado": pagado, "monto_pagado": monto, "peso_bruto": bruto, "precio": precio}
 
 
@@ -28,7 +28,7 @@ class RepoFalso:
     def __init__(self, pesadas, facturas):
         self._pesadas, self._facturas = pesadas, facturas
 
-    def pesadas_cerradas(self, anio):
+    def pesadas(self, anio):
         return self._pesadas
 
     def facturas(self, anio):
@@ -121,13 +121,29 @@ def test_pendiente_usa_precio_predeterminado_o_el_puesto_a_mano():
     assert r["kpis"]["total_cobrado"] == 0 and r["kpis"]["total_esperado"] == r["kpis"]["pendiente_cobro"]
 
 
+def test_pesada_abierta_suma_plata_pero_no_camiones_ni_kilos():
+    """La abierta se cobra igual aunque el camión no vuelva: cuenta como pendiente o cobrada, sin kilos."""
+    r = resumen(pesadas=[
+        pesada(date(2026, 6, 1), 20000),
+        pesada(date(2026, 6, 2), None, bruto=None, estado="abierto"),                 # pendiente a tarifa normal
+        pesada(date(2026, 6, 3), None, bruto=None, estado="abierto", pagado=True, monto=9000),
+        pesada(date(2026, 6, 4), None, bruto=None, estado="abierto", facturado=True),  # va con su factura
+    ])
+    junio = r["meses"][5]
+    assert (junio["camiones"], junio["kg_netos"]) == (1, 20000)
+    assert r["kpis"]["camiones"] == 1 and r["top_viajes"] == [{"proveedor": "Agro SA", "camiones": 1}]
+    assert junio["pendiente"] == 17000 + 17000  # la cerrada y la abierta sin facturar
+    assert (junio["cobrado"], junio["facturado"]) == (9000, 9000)
+    assert r["kpis"]["tickets_sin_facturar"] == 2
+
+
 def test_pesada_sin_producto():
     r = resumen(pesadas=[pesada(date(2026, 5, 1), 1000, producto=None)])
     assert r["productos"][0]["producto"] == "Sin producto"
 
 
 def test_repositorio_contra_la_base(session, proveedor, producto):
-    """Solo cuenta cerradas del año y facturas no anuladas."""
+    """Trae las pesadas no anuladas del año (cerradas y abiertas) y las facturas no anuladas."""
     from models.factura_model import FacturaDB
     from models.ticket_model import TicketDB
     from repository.estadisticas_repository import EstadisticasRepository
@@ -145,8 +161,9 @@ def test_repositorio_contra_la_base(session, proveedor, producto):
     ])
     session.commit()
     repo = EstadisticasRepository(session)
-    pesadas = repo.pesadas_cerradas(2031)
-    assert len(pesadas) == 1 and pesadas[0]["proveedor"] == proveedor.name and pesadas[0]["producto"] == producto.name
+    pesadas = sorted(repo.pesadas(2031), key=lambda p: p["fecha"])
+    assert [p["estado"] for p in pesadas] == ["cerrado", "abierto"]
+    assert pesadas[0]["proveedor"] == proveedor.name and pesadas[0]["producto"] == producto.name
     assert [f["total"] for f in repo.facturas(2031)] == [10]
     assert {2030, 2031} <= set(repo.anios_con_datos())
 
@@ -160,7 +177,7 @@ def test_repositorio_incluye_el_primer_y_el_ultimo_dia_del_anio(session, proveed
     session.add_all([TicketDB(**base, fecha=d) for d in
                      (date(2032, 12, 31), date(2033, 1, 1), date(2033, 12, 31), date(2034, 1, 1))])
     session.commit()
-    fechas = sorted(p["fecha"] for p in EstadisticasRepository(session).pesadas_cerradas(2033))
+    fechas = sorted(p["fecha"] for p in EstadisticasRepository(session).pesadas(2033))
     assert fechas == [date(2033, 1, 1), date(2033, 12, 31)]
 
 

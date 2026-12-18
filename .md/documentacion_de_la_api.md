@@ -134,7 +134,7 @@ Todos los endpoints de `/tickets` requieren el token JWT: en el encabezado `Auth
 
 ## Facturas
 
-Una factura agrupa las pesadas **cerradas y sin facturar** de un proveedor dentro de un período. Al crearla, esas pesadas quedan con `facturado = true` y `factura_id` apuntando a ella (en una sola transacción). `TicketResponse` incluye `factura_id`.
+Una factura agrupa las pesadas **sin facturar ni pagar por separado** de un proveedor dentro de un período: las cerradas y también las abiertas (se cobran aunque el camión no vuelva; si vuelve, se cierra igual y sigue en su factura). Las anuladas nunca entran. Al crearla, esas pesadas quedan con `facturado = true` y `factura_id` apuntando a ella (en una sola transacción). `TicketResponse` incluye `factura_id`.
 
 #### Endpoints (todos solo admin: `403` para clientes, `401` sin token)
 
@@ -157,7 +157,7 @@ Una factura agrupa las pesadas **cerradas y sin facturar** de un proveedor dentr
 | `pagado` | booleano | No | Por defecto `false` (pendiente) |
 | `metodo_pago` | texto | Si `pagado` | `Efectivo`, `Transferencia`, `Cheque`, `E-Cheq` o `Cuenta Corriente`. Obligatorio si está pagada (`422`); si está pendiente no se guarda |
 
-Si en el período no hay pesadas cerradas sin facturar del proveedor, responde `400` y no se guarda nada.
+Si en el período no hay pesadas sin facturar del proveedor, responde `400` y no se guarda nada.
 
 ```json
 { "supplier_id": 1, "numero_factura": "0001-00000142", "fecha_factura": "2026-11-20",
