@@ -1644,3 +1644,16 @@ Faltaba dónde anotar lo que paga la báscula (luz, sueldos, combustible...) y s
 - `pytest`: 307 pasan (16 nuevos en `test_gastos.py`: esquema, 401/403, alta/edición/pago/borrado con base real y 404).
 - En el navegador con el backend local: alta con y sin datos opcionales, error si falta la categoría, pagar, editar, filtro de pendientes; sin errores de consola. No se probó en celular.
 
+## MejorasVentas-045: los gastos en Estadísticas
+
+Con los gastos cargados (MejorasVentas-044), la facturación del año tiene que mostrarse neta.
+
+- `EstadisticasRepository.gastos(anio)` trae fecha, categoría, monto y pagado de los gastos del año (por `fecha`). `anios_con_datos` también cuenta los años con gastos.
+- `GET /estadisticas/` suma por mes `gastos`, `gastos_pagados`, `gastos_pendientes` y `neto` (facturado − gastos); en los KPIs `total_gastos`, `gastos_pagados`, `gastos_pendientes`, `neto_actual` (cobrado − gastos pagados) y `neto_esperado` (cobrado + pendiente − todos los gastos); y `gastos_por_categoria` de mayor a menor (monto, cantidad y porcentaje). Los campos que ya estaban no cambian.
+- `estadisticas.html`: *Facturación actual* y *Facturación anual esperada* muestran el neto (el detalle dice cuánto se restó); nueva tarjeta *Gastos del año*; gráficos *Gastos por mes* (pagado / sin pagar) y *Gastos por categoría* (barras de mayor a menor, con la categoría que más pesó escrita arriba); la tabla mensual suma las columnas *Gastos* y *Neto* (en rojo si da negativo).
+
+### Verificación
+
+- `pytest`: 310 pasan (nuevos: gastos restados de la facturación, por mes y por categoría, y el repositorio contra la base).
+- En el navegador con el backend local y datos de prueba: tarjetas, los dos gráficos nuevos y la tabla cuadran (neto anual de la tabla = facturación anual esperada). Sin errores de consola. No se probó en celular.
+
