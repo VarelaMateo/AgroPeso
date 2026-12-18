@@ -80,7 +80,7 @@
     <!-- Vista general: sin proveedor elegido -->
     <section id="vista-resumen" class="tarjeta">
       <h2 class="titulo-tarjeta">Estado por proveedor</h2>
-      <p class="ayuda">Hacé clic en un proveedor para ver sus pesadas y sus facturas. Solo se facturan pesadas cerradas.</p>
+      <p class="ayuda">Hacé clic en un proveedor para ver sus pesadas y sus facturas. Se facturan las pesadas cerradas y también las abiertas (se cobran aunque el camión no vuelva).</p>
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead><tr><th>Proveedor</th><th>Sin facturar</th><th>Facturación</th></tr></thead>
@@ -99,12 +99,17 @@
         <button id="btn-editar-contacto" type="button" class="boton boton-chico boton-gris">Editar</button>
       </div>
       <p id="resumen-detalle" class="ayuda"></p>
-      <p class="ayuda">Si se factura el período, se paga la factura completa. Una pesada sin facturar se puede pagar por separado, y ya no entra en una factura.</p>
+      <p class="ayuda">Tildá las pesadas que querés facturar y tocá <strong>Generar Factura</strong>: las que no tildes quedan para otra factura. La factura se paga completa; una pesada sin facturar también se puede pagar por separado, y ya no entra en una factura.</p>
+      <!-- Selección a mano de las pesadas a facturar: arranca sin ninguna tildada -->
+      <div class="barra-seleccion">
+        <button id="btn-seleccionar-todas" type="button" class="boton boton-chico boton-gris">Seleccionar todas</button>
+        <span id="resumen-seleccion" class="ayuda" role="status"></span>
+      </div>
       <div class="tabla-contenedor">
         <table class="tabla">
           <thead>
             <tr>
-              <th>N° Ticket</th><th>Fecha y hora</th><th>Patente</th><th>Producto</th><th>Peso neto</th><th>Facturación</th><th>Factura</th><th>Precio ($)</th><th>Pago</th>
+              <th class="col-seleccion"><span class="solo-lector">Facturar</span></th><th>N° Ticket</th><th>Fecha y hora</th><th>Patente</th><th>Producto</th><th>Peso neto</th><th>Facturación</th><th>Factura</th><th>Precio ($)</th><th>Pago</th>
             </tr>
           </thead>
           <tbody id="tabla-detalle"></tbody>

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import func, select, update
@@ -23,10 +23,16 @@ class FacturaRepository:
     def get_all_facturas(self, supplier_id: Optional[int] = None) -> list[Factura]:
         return self._consultar(FacturaDB.supplier_id == supplier_id) if supplier_id is not None else self._consultar()
 
-    def crear_factura(self, factura: Factura) -> Optional[Factura]:
-        """Crea la factura y le asigna las pesadas cerradas, sin facturar y sin pagar por separado del proveedor en el período,
-        todo en una sola transacción. Si no había pesadas para facturar, no guarda nada y devuelve None;
-        si no son tantas como factura.cantidad_tickets (con las que se calculó el total), no guarda nada y lanza error."""
+    def fechas_de_pesadas(self, supplier_id: int, ticket_ids: list[int]) -> dict[int, date]:
+        """{id: fecha} de las pesadas pedidas que existen y son del proveedor."""
+        filas = self.session.execute(
+            select(TicketDB.id, TicketDB.fecha).where(TicketDB.id.in_(ticket_ids), TicketDB.supplier_id == supplier_id))
+        return {i: f for i, f in filas}
+
+    def crear_factura(self, factura: Factura, ticket_ids: list[int]) -> Factura:
+        """Crea la factura y le asigna exactamente las pesadas elegidas, todo en una sola transacción.
+        Se facturan abiertas y cerradas (la abierta se cobra aunque el camión no vuelva). Si alguna ya no se
+        puede facturar (anulada, facturada o pagada por separado mientras tanto), no guarda nada y lanza error."""
         factura_db = FacturaDB(
             numero_factura=factura.numero_factura, supplier_id=factura.supplier_id,
             fecha_factura=factura.fecha_factura, fecha_desde=factura.fecha_desde,
@@ -43,23 +49,20 @@ class FacturaRepository:
 
         asignadas = self.session.execute(
             update(TicketDB)
-            .where(TicketDB.supplier_id == factura.supplier_id,
-                   TicketDB.fecha >= factura.fecha_desde,
-                   TicketDB.fecha <= factura.fecha_hasta,
-                   TicketDB.estado == EstadoTicket.CERRADO.value,
+            .where(TicketDB.id.in_(ticket_ids),
+                   TicketDB.supplier_id == factura.supplier_id,
+                   TicketDB.estado != EstadoTicket.ANULADO.value,
                    TicketDB.facturado.is_(False),
                    TicketDB.pagado.is_(False))  # ya pagada por separado: no se cobra dos veces
             .values(facturado=True, factura_id=factura_db.id)
         ).rowcount
-        if asignadas == 0:
+        if asignadas != len(ticket_ids):
+            # Se facturó, pagó o anuló alguna de las elegidas desde que se calculó el total
             self.session.rollback()
-            return None
-        if asignadas != factura.cantidad_tickets:
-            # Se cargó, pagó o anuló una pesada del período desde que se calculó el total
-            self.session.rollback()
+            faltan = len(ticket_ids) - asignadas
             raise FacturaDesactualizadaError(
-                f"El período tiene {asignadas} pesadas para facturar y el total se calculó con "
-                f"{factura.cantidad_tickets}: recargá la pantalla y volvé a generar la factura")
+                f"{faltan} de las {len(ticket_ids)} pesadas elegidas ya no se pueden facturar (se facturaron, "
+                f"pagaron o anularon): recargá la pantalla y volvé a elegirlas")
         self.session.commit()
         return self.get_factura_by_id(factura_db.id)
 
