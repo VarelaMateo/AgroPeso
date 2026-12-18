@@ -318,3 +318,8 @@ body.cliente-oscuro {
 }
 .tema-oscuro .campo:disabled { opacity: 0.5; cursor: not-allowed; }
 .tema-oscuro .col-tabla thead th { background: var(--tarjeta); } /* encabezado fijo de la lista del admin */
+
+/* ---------- Gastos ---------- */
+
+.tema-oscuro .boton-rojo { background: var(--rojo); color: #fff; }
+.tema-oscuro .boton-rojo:hover { background: #d32f2f; }

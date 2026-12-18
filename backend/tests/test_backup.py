@@ -29,6 +29,7 @@ class RepositorioFalso:
                          "peso_bruto": None, "peso_neto": None, "estado": "abierto", "numero_ticket": None}],
             "ticket_cambios": [],
             "tarifas": [],
+            "gastos": [],
         }
 
     def leer_tabla(self, tabla):

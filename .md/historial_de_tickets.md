@@ -1629,3 +1629,18 @@ Una pesada abierta (el camión no volvió a la báscula) se cobra igual, pero so
 - `pytest`: 291 pasan (nuevos: factura con pesadas elegidas de octubre y diciembre y su período, pesada de otro proveedor o inexistente, elegida que se anuló/pagó/facturó mientras tanto, cerrar una abierta facturada, pagar una abierta, estadísticas con abiertas).
 - En el navegador, selección: 4 pesadas de octubre (una abierta) y 3 de diciembre arrancan destildadas; *Seleccionar todas* / *Quitar selección* andan; con 2 de octubre y 3 de diciembre tildadas el modal dice "del 01/10/2026 al 03/12/2026 · 5 pesadas (1 abierta)" y $ 85.000, la factura queda con esas 5 y las otras 2 siguen sin facturar.
 - En el navegador con el backend local: un proveedor con 1 cerrada y 2 abiertas muestra "3 sin facturar (2 abiertas)", el modal sugiere $ 51.000 y la factura queda con las 3 pesadas. Sin errores de consola. No se probó en celular.
+
+## MejorasVentas-044: pantalla de Gastos
+
+Faltaba dónde anotar lo que paga la báscula (luz, sueldos, combustible...) y saber qué está pendiente o por vencer.
+
+- Tabla `gastos` (migración `0010`): `fecha`, `categoria` y `monto` obligatorios; `descripcion`, `periodo` (`YYYY-MM`, el mes de una factura mensual), `numero_factura`, `vencimiento`, `pagado` y `metodo_pago` opcionales. Índice por `fecha`. Entra en el backup.
+- API `/gastos` (solo admin): listar, crear, editar (`PUT`), marcar pagado (`PATCH /{id}/pago`) y borrar. Mismos métodos de pago que las facturas; pagado exige método.
+- `gastos.html` + `gastos.js` (tema oscuro): resumen arriba (pendiente, vencidos, vencen en 7 días, pagado en el año), botón **+ Nuevo gasto** que abre el formulario, filtros (estado, categoría, fechas, texto) y la lista con su estado: *Pagado* con el método, *Pendiente*, *Vence en N días* (amarillo, hasta 7) o *Vencido* (rojo). Cada fila se puede pagar, editar o borrar.
+- Panel admin: botón rojo **Gastos** junto a Facturas (oculto para empleados). "Dar de alta empleado" pasa a **Empleado** para que entre en la barra.
+
+### Verificación
+
+- `pytest`: 307 pasan (16 nuevos en `test_gastos.py`: esquema, 401/403, alta/edición/pago/borrado con base real y 404).
+- En el navegador con el backend local: alta con y sin datos opcionales, error si falta la categoría, pagar, editar, filtro de pendientes; sin errores de consola. No se probó en celular.
+
