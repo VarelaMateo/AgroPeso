@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgroPeso - Gastos</title>
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="stylesheet" href="../css/w3.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .grilla-kpi { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .kpi-titulo { color: var(--texto-suave); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi-valor { font-size: 26px; font-weight: 600; margin: 6px 0 2px; }
+    .kpi-detalle { color: var(--texto-suave); font-size: 13px; }
+    .kpi-rojo { color: #ef9a9a; }
+    .kpi-ambar { color: #ffca28; }
+    .kpi-verde { color: var(--acento); }
+    .tabla .numero { text-align: right; white-space: nowrap; }
+    .tabla tfoot td { font-weight: 600; border-top: 2px solid var(--borde); }
+    .tabla .nowrap { white-space: nowrap; }
+    .metodo { display: block; margin-top: 4px; font-size: 12px; color: var(--texto-suave); }
+    .filtro-texto { flex: 1 1 220px; }
+    .opcional { color: #6c746f; font-weight: 400; }
+  </style>
+</head>
+<body class="tema-oscuro">
+
+  <header class="barra-superior">
+    <div>
+      <h1 class="marca"><span class="marca-nombre">AgroPeso</span> <span class="marca-seccion">- Gastos</span></h1>
+      <div class="subtitulo">
+        <span class="badge-rol">Rol: Admin</span>
+        <span id="nombre-usuario" style="text-transform: capitalize;"></span>
+      </div>
+    </div>
+    <div class="botones-barra">
+      <a href="admin.html" class="boton boton-contorno">Volver al Panel</a>
+      <button id="btn-logout" type="button" class="boton boton-principal">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main class="contenido">
+
+    <section id="kpis" class="grilla-kpi" aria-label="Resumen de gastos"></section>
+
+    <div id="mensaje" class="aviso" role="status" style="display: none;"></div>
+
+    <section class="tarjeta" aria-label="Gastos">
+      <div class="barra-filtros" style="margin-bottom: 14px;">
+        <button id="btn-nuevo" type="button" class="boton boton-rojo">+ Nuevo gasto</button>
+        <div class="filtro">
+          <label for="filtro-estado">Estado</label>
+          <select id="filtro-estado" class="campo">
+            <option value="">Todos</option>
+            <option value="pendiente">Pendientes</option>
+            <option value="vencido">Vencidos</option>
+            <option value="pagado">Pagados</option>
+          </select>
+        </div>
+        <div class="filtro">
+          <label for="filtro-categoria">Categoría</label>
+          <select id="filtro-categoria" class="campo"><option value="">Todas</option></select>
+        </div>
+        <div class="filtro">
+          <label for="filtro-desde">Desde</label>
+          <input id="filtro-desde" type="date" class="campo">
+        </div>
+        <div class="filtro">
+          <label for="filtro-hasta">Hasta</label>
+          <input id="filtro-hasta" type="date" class="campo">
+        </div>
+        <div class="filtro filtro-texto">
+          <label for="filtro-texto">Buscar</label>
+          <input id="filtro-texto" type="search" class="campo" placeholder="Descripción o N° de factura" autocomplete="off">
+        </div>
+        <button id="btn-limpiar" type="button" class="boton boton-gris">Limpiar</button>
+      </div>
+
+      <div class="tabla-contenedor">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Período</th><th>N° Factura</th>
+              <th>Vence</th><th class="numero">Monto ($)</th><th>Estado</th><th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-gastos"><tr><td colspan="9" class="centrado">Cargando...</td></tr></tbody>
+          <tfoot id="tabla-totales"></tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Nuevo / editar gasto -->
+  <div id="modal-gasto" class="w3-modal">
+    <div class="w3-modal-content w3-animate-top modal-oscuro" style="max-width: 600px;">
+      <header>
+        <h3 id="gasto-titulo">Nuevo gasto</h3>
+      </header>
+      <form id="form-gasto" class="cuerpo" novalidate>
+        <p class="ayuda" style="margin-top: 0;">Fecha, categoría y monto son obligatorios; el resto es opcional.</p>
+        <div class="fila-form">
+          <div class="filtro">
+            <label for="gasto-fecha">Fecha *</label>
+            <input id="gasto-fecha" type="date" class="campo" required>
+          </div>
+          <div class="filtro">
+            <label for="gasto-categoria">Categoría *</label>
+            <input id="gasto-categoria" class="campo" list="lista-categorias" maxlength="50" autocomplete="off"
+                   placeholder="Ej: Luz" required>
+            <datalist id="lista-categorias"></datalist>
+          </div>
+          <div class="filtro">
+            <label for="gasto-monto">Monto ($) *</label>
+            <input id="gasto-monto" type="number" min="0.01" step="0.01" class="campo" required>
+          </div>
+        </div>
+        <div class="fila-form">
+          <div class="filtro" style="grid-column: 1 / -1;">
+            <label for="gasto-descripcion">Descripción <span class="opcional">(opcional)</span></label>
+            <input id="gasto-descripcion" class="campo" maxlength="200" autocomplete="off" placeholder="Ej: EPE báscula">
+          </div>
+        </div>
+        <div class="fila-form">
+          <div class="filtro">
+            <label for="gasto-periodo">Período <span class="opcional">(factura mensual)</span></label>
+            <input id="gasto-periodo" type="month" class="campo" placeholder="2026-11">
+          </div>
+          <div class="filtro">
+            <label for="gasto-numero">N° de factura <span class="opcional">(opcional)</span></label>
+            <input id="gasto-numero" class="campo" maxlength="50" autocomplete="off" placeholder="0003-00012345">
+          </div>
+          <div class="filtro">
+            <label for="gasto-vencimiento">Vencimiento <span class="opcional">(opcional)</span></label>
+            <input id="gasto-vencimiento" type="date" class="campo">
+          </div>
+        </div>
+        <div class="fila-form">
+          <div class="filtro">
+            <label for="gasto-estado">Estado</label>
+            <select id="gasto-estado" class="campo">
+              <option value="pendiente">Pendiente</option>
+              <option value="pagado">Pagado</option>
+            </select>
+          </div>
+          <div class="filtro">
+            <label for="gasto-metodo">Pagado con</label>
+            <select id="gasto-metodo" class="campo" disabled></select>
+          </div>
+        </div>
+        <p id="gasto-error" class="texto-error" role="alert" style="display: none;"></p>
+        <div class="acciones">
+          <button type="button" id="gasto-cancelar" class="boton boton-gris">Cancelar</button>
+          <button type="submit" id="gasto-guardar" class="boton boton-principal">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Marcar como pagado -->
+  <div id="modal-pago" class="w3-modal">
+    <div class="w3-modal-content w3-animate-top modal-oscuro" style="max-width: 420px;">
+      <header>
+        <h3 id="pago-titulo">Marcar como pagado</h3>
+      </header>
+      <div class="cuerpo">
+        <div class="filtro">
+          <label for="pago-metodo">¿Con qué se pagó?</label>
+          <select id="pago-metodo" class="campo"></select>
+        </div>
+        <p id="pago-error" class="texto-error" role="alert" style="display: none;"></p>
+        <div class="acciones">
+          <button type="button" id="pago-cancelar" class="boton boton-gris">Cancelar</button>
+          <button type="button" id="pago-guardar" class="boton boton-principal">Marcar pagado</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmar borrado -->
+  <div id="modal-borrar" class="w3-modal">
+    <div class="w3-modal-content w3-animate-top modal-oscuro" style="max-width: 440px;">
+      <header>
+        <h3>Borrar gasto</h3>
+      </header>
+      <div class="cuerpo">
+        <p id="borrar-texto"></p>
+        <p id="borrar-error" class="texto-error" role="alert" style="display: none;"></p>
+        <div class="acciones">
+          <button type="button" id="borrar-cancelar" class="boton boton-gris">Cancelar</button>
+          <button type="button" id="borrar-aceptar" class="boton boton-rojo-contorno">Borrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/auth.js"></script>
+  <script src="../js/gastos.js"></script>
+</body>
+</html>
