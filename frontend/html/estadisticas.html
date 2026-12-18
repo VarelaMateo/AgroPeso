@@ -12,11 +12,11 @@
   <link rel="stylesheet" href="../css/styles.css">
   <style>
     .grilla { display: grid; gap: 20px; }
-    .grilla-kpi { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .grilla-kpi { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
     .grilla-2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
     .grilla-3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
     .kpi-titulo { color: var(--texto-suave); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
-    .kpi-valor { font-size: 28px; font-weight: 600; color: var(--acento); margin: 6px 0 2px; }
+    .kpi-valor { font-size: clamp(18px, 1.55vw, 28px); white-space: nowrap; font-weight: 600; color: var(--acento); margin: 6px 0 2px; }
     .kpi-valor.kpi-rojo { color: #ef9a9a; }
     .kpi-detalle { color: var(--texto-suave); font-size: 13px; }
     .grafico { position: relative; height: 300px; }

@@ -1650,7 +1650,7 @@ Con los gastos cargados (MejorasVentas-044), la facturación del año tiene que 
 
 - `EstadisticasRepository.gastos(anio)` trae fecha, categoría, monto y pagado de los gastos del año (por `fecha`). `anios_con_datos` también cuenta los años con gastos.
 - `GET /estadisticas/` suma por mes `gastos`, `gastos_pagados`, `gastos_pendientes` y `neto` (facturado − gastos); en los KPIs `total_gastos`, `gastos_pagados`, `gastos_pendientes`, `neto_actual` (cobrado − gastos pagados) y `neto_esperado` (cobrado + pendiente − todos los gastos); y `gastos_por_categoria` de mayor a menor (monto, cantidad y porcentaje). Los campos que ya estaban no cambian.
-- `estadisticas.html`: *Facturación actual* y *Facturación anual esperada* muestran el neto (el detalle dice cuánto se restó); nueva tarjeta *Gastos del año*; gráficos *Gastos por mes* (pagado / sin pagar) y *Gastos por categoría* (barras de mayor a menor, con la categoría que más pesó escrita arriba); la tabla mensual suma las columnas *Gastos* y *Neto* (en rojo si da negativo).
+- `estadisticas.html`: quedan 5 tarjetas: *Flujo de camiones*, *Facturación actual* (lo cobrado, sin cambios), *Facturación anual esperada* (ahora neta: cobrado + pendiente − gastos, el detalle dice cuánto se restó), *Pendiente de liquidar* y la nueva *Gastos anuales*. *Volumen operado* se saca de acá: va a ir en la pantalla del cliente (otro ticket). La API sigue mandando `kg_netos` y `neto_actual`; gráficos *Gastos por mes* (pagado / sin pagar) y *Gastos por categoría* (barras de mayor a menor, con la categoría que más pesó escrita arriba); la tabla mensual suma las columnas *Gastos* y *Neto* (en rojo si da negativo).
 
 ### Verificación
 

@@ -72,17 +72,16 @@ function tarjetaKpi(titulo, valor, detalle, claseValor = "") {
 }
 
 function pintarKpis(k) {
+    // Volumen operado no se muestra: va a ir en la pantalla del cliente (otro ticket)
     $("kpis").replaceChildren(
-        tarjetaKpi("Volumen operado", `${toneladas(k.kg_netos)} tn`, `Media: ${kilos(k.promedio_kg_camion)} por camión`),
         tarjetaKpi("Flujo de camiones", numero(k.camiones), `Media: ${numero(k.promedio_camiones_mes)} camiones por mes`),
-        // La facturación se muestra neta: menos los gastos del año
-        tarjetaKpi("Facturación actual", pesos(k.neto_actual),
-                   `Cobrado ${pesos(k.total_cobrado)} − gastos pagados ${pesos(k.gastos_pagados)}`),
+        tarjetaKpi("Facturación actual", pesos(k.total_cobrado), "Lo que ya se cobró en el año"),
+        // La anual se muestra neta: cobrado + pendiente menos todos los gastos del año
         tarjetaKpi("Facturación anual esperada", pesos(k.neto_esperado),
                    `Cobrado + pendiente ${pesos(k.total_esperado)} − gastos ${pesos(k.total_gastos)}`),
         tarjetaKpi("Pendiente de liquidar", pesos(k.pendiente_cobro),
                    `Incluye ${numero(k.tickets_sin_facturar)} pesadas sin facturar a su precio`),
-        tarjetaKpi("Gastos del año", pesos(k.total_gastos),
+        tarjetaKpi("Gastos anuales", pesos(k.total_gastos),
                    k.gastos_pendientes ? `${pesos(k.gastos_pendientes)} todavía sin pagar` : "Todos pagados", "kpi-rojo"),
     );
 }
