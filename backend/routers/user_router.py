@@ -6,7 +6,7 @@ from middleware.security import exigir_admin, get_current_user
 from models.user_model import UsuarioActual
 from repository.supplier_repository import SupplierRepository
 from repository.user_repository import UserRepository
-from schemas.user_schema import ClienteCreate, EmpleadoCreate, UserResponse
+from schemas.user_schema import ClienteCreate, ClienteUpdate, EmpleadoCreate, UserResponse
 from services.user_service import UserService
 from utils.exceptions import ReglaNegocioError, UsuarioDuplicadoError, UsuarioNoEncontradoError
 
@@ -24,7 +24,7 @@ def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db), user: Usu
     exigir_admin(user)
     service = UserService(UserRepository(db), SupplierRepository(db))
     try:
-        return service.crear_cliente(datos.username, datos.password, datos.supplier_id)
+        return service.crear_cliente(datos.username, datos.password, datos.supplier_ids)
     except UsuarioDuplicadoError as e:
         raise HTTPException(status_code = 409, detail = str(e))
     except ReglaNegocioError as e:
@@ -32,12 +32,12 @@ def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db), user: Usu
 
 
 @router.put("/", response_model = UserResponse)
-def modificar_cliente(datos: ClienteCreate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    """Mismo cuerpo que el alta: el cliente se busca por username y se le cambian contraseña y proveedor."""
+def modificar_cliente(datos: ClienteUpdate, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    """El cliente se busca por username y se le reemplaza la lista de empresas. Sin password, conserva la suya."""
     exigir_admin(user)
     service = UserService(UserRepository(db), SupplierRepository(db))
     try:
-        return service.modificar_cliente(datos.username, datos.password, datos.supplier_id)
+        return service.modificar_cliente(datos.username, datos.supplier_ids, datos.password)
     except UsuarioNoEncontradoError as e:
         raise HTTPException(status_code = 404, detail = str(e))
     except ReglaNegocioError as e:
@@ -45,12 +45,12 @@ def modificar_cliente(datos: ClienteCreate, db: Session = Depends(get_db), user:
 
 
 @router.delete("/{username}", status_code = 204)
-def desactivar_cliente(username: str, supplier_id: int, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    """Baja lógica del cliente. Se pide el proveedor para confirmar que es el usuario correcto."""
+def desactivar_cliente(username: str, db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
+    """Baja lógica del cliente: corta su sesión en el próximo pedido."""
     exigir_admin(user)
     service = UserService(UserRepository(db), SupplierRepository(db))
     try:
-        service.desactivar_cliente(username, supplier_id)
+        service.desactivar_cliente(username)
     except UsuarioNoEncontradoError as e:
         raise HTTPException(status_code = 404, detail = str(e))
     except ReglaNegocioError as e:

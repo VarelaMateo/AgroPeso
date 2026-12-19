@@ -13,12 +13,15 @@ if (!accesoPermitido) {
     location.replace("login.html");
 }
 
+const filtroEmpresa = document.getElementById("filtro-empresa");
 const filtroEstado = document.getElementById("filtro-estado");
 const filtroDesde = document.getElementById("filtro-desde");
 const filtroHasta = document.getElementById("filtro-hasta");
 const contador = document.getElementById("contador");
 const tablaPesadas = document.getElementById("tabla-pesadas");
 
+let empresasPorId = {};      // las que el backend le deja ver a este cliente
+let variasEmpresas = false;  // con una sola, la columna y el filtro de empresa no se muestran
 let productosPorId = {};
 let pagina = 0;
 let ultimoPedido = 0;    // si cambian los filtros rápido, se descartan las respuestas viejas
@@ -50,26 +53,32 @@ function celdaDeFacturacion(t) {
 const pesos = (n) => `$ ${n.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fechaCorta = (f) => f.split("-").reverse().join("/");
 
-// Estado de cuenta: las facturas vigentes del cliente con lo que debe y lo que pagó (no depende de los filtros)
+// Estado de cuenta: las facturas vigentes del cliente con lo que debe y lo que pagó.
+// Sigue solo al filtro de empresa (con varias empresas, sin elegir una suma las de todas)
+let ultimoPedidoFacturas = 0;
 async function cargarFacturas() {
     const tabla = document.getElementById("tabla-facturas");
     const fila = (...celdas) => { const tr = document.createElement("tr"); tr.append(...celdas); return tr; };
+    const columnas = variasEmpresas ? 7 : 6;
+    const pedido = ++ultimoPedidoFacturas;
     let cuenta;
     try {
-        cuenta = await pedirJSON(API_MIS_FACTURAS);
+        cuenta = await pedirJSON(API_MIS_FACTURAS + consultaDeFiltros({ supplier_id: filtroEmpresa.value }));
     } catch (error) {
+        if (pedido !== ultimoPedidoFacturas) return;
         console.error("Error al cargar las facturas:", error);
         const celda = crearCelda("No se pudieron cargar las facturas");
-        celda.colSpan = 6;
+        celda.colSpan = columnas;
         celda.className = "centrado";
         tabla.replaceChildren(fila(celda));
         return;
     }
+    if (pedido !== ultimoPedidoFacturas) return; // llegó una respuesta más nueva
     document.getElementById("estado-cuenta").textContent =
         `Debe ${pesos(cuenta.total_adeudado)} · Pagó ${pesos(cuenta.total_pagado)}`;
     if (cuenta.facturas.length === 0) {
-        const celda = crearCelda("Todavía no hay facturas");
-        celda.colSpan = 6;
+        const celda = crearCelda(filtroEmpresa.value === "" ? "Todavía no hay facturas" : "Esa empresa no tiene facturas");
+        celda.colSpan = columnas;
         celda.className = "centrado";
         tabla.replaceChildren(fila(celda));
         return;
@@ -78,7 +87,7 @@ async function cargarFacturas() {
         const estado = document.createElement("td");
         if (f.pagado) estado.append(crearCartel("Pagada", "cartel-verde"), ` ${f.metodo_pago}`);
         else estado.appendChild(crearCartel("Pendiente", "cartel-rojo"));
-        return fila(
+        const tr = fila(
             crearCelda(f.numero_factura),
             crearCelda(fechaCorta(f.fecha_factura)),
             crearCelda(`${fechaCorta(f.fecha_desde)} al ${fechaCorta(f.fecha_hasta)}`),
@@ -86,21 +95,24 @@ async function cargarFacturas() {
             crearCelda(pesos(f.total)),
             estado,
         );
+        if (variasEmpresas) tr.children[1].after(crearCelda(empresasPorId[f.supplier_id] ?? `Proveedor #${f.supplier_id}`));
+        return tr;
     }));
 }
 
 function mostrarFilaUnica(texto) {
     const fila = document.createElement("tr");
     const celda = crearCelda(texto);
-    celda.colSpan = 6;
+    celda.colSpan = variasEmpresas ? 7 : 6;
     celda.className = "centrado";
     fila.appendChild(celda);
     tablaPesadas.replaceChildren(fila);
 }
 
-// El backend filtra, pagina y ya devuelve solo lo del proveedor del cliente
+// El backend filtra, pagina y ya devuelve solo lo de las empresas del cliente
 function consultaDeLaTabla() {
     return consultaDeFiltros({
+        supplier_id: filtroEmpresa.value,
         facturado: { si: "true", no: "false" }[filtroEstado.value],
         desde: filtroDesde.value,
         hasta: filtroHasta.value,
@@ -134,7 +146,7 @@ async function renderizar() {
         `${resumen.neto_cerrado.toLocaleString("es-AR")} kg netos (cerradas)`;
 
     if (visibles.length === 0) {
-        const sinFiltros = filtroEstado.value === "" && filtroDesde.value === "" && filtroHasta.value === "";
+        const sinFiltros = filtroEmpresa.value === "" && filtroEstado.value === "" && filtroDesde.value === "" && filtroHasta.value === "";
         mostrarFilaUnica(sinFiltros ? "Todavía no hay pesadas registradas" : "Ninguna pesada coincide con los filtros");
         return;
     }
@@ -150,6 +162,9 @@ async function renderizar() {
             crearCelda(t.peso_neto === null ? "—" : t.peso_neto.toLocaleString("es-AR")),
             celdaDeFacturacion(t),
         );
+        if (variasEmpresas) {
+            fila.children[1].after(crearCelda(empresasPorId[t.supplier_id] ?? `Proveedor #${t.supplier_id}`));
+        }
         return fila;
     }));
 }
@@ -158,13 +173,23 @@ async function cargarTodo() {
     try {
         const [proveedores, productos] = await Promise.all([pedirJSON(API_PROVEEDORES), pedirJSON(API_PRODUCTOS)]);
         productosPorId = Object.fromEntries(productos.map((p) => [p.id, p.name]));
-        const mio = proveedores.find((p) => Number(p.id) === Number(sesion.supplier_id));
-        document.getElementById("nombre-proveedor").textContent = mio ? mio.name : `Proveedor #${sesion.supplier_id}`;
+        empresasPorId = Object.fromEntries(proveedores.map((p) => [p.id, p.name]));
+        variasEmpresas = proveedores.length > 1;
+        document.getElementById("nombre-proveedor").textContent =
+            proveedores.length === 1 ? proveedores[0].name : `${proveedores.length} empresas`;
+        if (variasEmpresas) {
+            actualizarSelectFiltro(filtroEmpresa, "Todas las empresas", empresasPorId);
+            document.getElementById("filtro-empresa-caja").style.display = "";
+            document.getElementById("columna-empresa").style.display = "";
+            document.getElementById("columna-empresa-facturas").style.display = "";
+        }
     } catch (error) {
         console.error("Error al cargar las pesadas:", error);
         mostrarFilaUnica("No se pudieron cargar las pesadas");
+        cargarFacturas();
         return;
     }
+    cargarFacturas(); // después de saber si hay varias empresas (columna "Empresa")
     await renderizar();
 }
 
@@ -174,20 +199,22 @@ function alCambiarFiltros() {
     renderizar();
 }
 
-for (const filtro of [filtroEstado, filtroDesde, filtroHasta]) {
+for (const filtro of [filtroEmpresa, filtroEstado, filtroDesde, filtroHasta]) {
     filtro.addEventListener("change", alCambiarFiltros);
 }
+filtroEmpresa.addEventListener("change", cargarFacturas);
 document.getElementById("paginador-anterior").addEventListener("click", () => { pagina--; renderizar(); });
 document.getElementById("paginador-siguiente").addEventListener("click", () => { pagina++; renderizar(); });
 document.getElementById("btn-limpiar").addEventListener("click", () => {
+    filtroEmpresa.value = "";
     filtroEstado.value = "";
     filtroDesde.value = "";
     filtroHasta.value = "";
     alCambiarFiltros();
+    cargarFacturas();
 });
 document.getElementById("btn-logout").addEventListener("click", cerrarSesion);
 
 if (accesoPermitido) {
-    cargarFacturas();
-    cargarTodo();
+    cargarTodo(); // también carga el estado de cuenta
 }

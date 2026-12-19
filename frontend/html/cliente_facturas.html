@@ -30,6 +30,12 @@
     <!-- Filtros (solo lectura) -->
     <section class="tarjeta" aria-label="Filtros">
       <div class="barra-filtros">
+        <div id="filtro-empresa-caja" class="filtro" style="display: none;">
+          <label for="filtro-empresa">Empresa</label>
+          <select id="filtro-empresa" class="campo">
+            <option value="">Todas las empresas</option>
+          </select>
+        </div>
         <div class="filtro">
           <label for="filtro-estado">Estado de facturación</label>
           <select id="filtro-estado" class="campo">
@@ -51,7 +57,7 @@
       </div>
     </section>
 
-    <!-- Estado de cuenta: facturas vigentes, cuánto debe y cuánto pagó -->
+    <!-- Estado de cuenta: facturas vigentes, cuánto debe y cuánto pagó (sigue al filtro de empresa) -->
     <section class="tarjeta">
       <h2 class="titulo-tarjeta">Mis facturas</h2>
       <p id="estado-cuenta" class="ayuda" role="status"></p>
@@ -59,7 +65,7 @@
         <table class="tabla">
           <thead>
             <tr>
-              <th>N° Factura</th><th>Fecha</th><th>Período</th><th>Pesadas</th><th>Total</th><th>Estado</th>
+              <th>N° Factura</th><th>Fecha</th><th id="columna-empresa-facturas" style="display: none;">Empresa</th><th>Período</th><th>Pesadas</th><th>Total</th><th>Estado</th>
             </tr>
           </thead>
           <tbody id="tabla-facturas">
@@ -77,7 +83,7 @@
         <table class="tabla">
           <thead>
             <tr>
-              <th>N° Ticket</th><th>Fecha</th><th>Producto</th><th>Patente</th><th>Peso neto (kg)</th><th>Facturación</th>
+              <th>N° Ticket</th><th>Fecha</th><th id="columna-empresa" style="display: none;">Empresa</th><th>Producto</th><th>Patente</th><th>Peso neto (kg)</th><th>Facturación</th>
             </tr>
           </thead>
           <tbody id="tabla-pesadas">

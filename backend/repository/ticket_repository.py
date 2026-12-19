@@ -32,7 +32,11 @@ class TicketRepository:
     # Todos los filtros son opcionales y se combinan con AND (None o "" no filtra)
     def _filtrar(self, consulta, estado: Optional[EstadoTicket] = None, supplier_id=None, product_id=None,
                  facturado: Optional[bool] = None, desde: Optional[date] = None, hasta: Optional[date] = None,
-                 buscar: Optional[str] = None, numero: Optional[int] = None):
+                 buscar: Optional[str] = None, numero: Optional[int] = None,
+                 supplier_ids: Optional[list[int]] = None):
+        # supplier_ids: las empresas permitidas al cliente. Se suma (AND) al supplier_id que haya elegido
+        if supplier_ids is not None:
+            consulta = consulta.where(TicketDB.supplier_id.in_(supplier_ids))
         if numero is not None:
             # El número que ve el usuario: el propio de la báscula, o el interno si no tiene
             consulta = consulta.where(or_(TicketDB.numero_ticket == numero,

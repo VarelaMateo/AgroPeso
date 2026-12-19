@@ -11,7 +11,7 @@ from schemas.gasto_schema import GastoCreate, GastoPagoUpdate
 client = TestClient(app)
 
 ADMIN = UsuarioActual(username="admin_test", rol=Rol.ADMIN)
-CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
+CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1])
 EMPLEADO = UsuarioActual(username="e", rol=Rol.EMPLEADO)
 GASTO = {"fecha": "2026-12-05", "categoria": "Luz", "monto": 185000.5}
 

@@ -1,76 +1,80 @@
 // Panel admin: clientes.
 
-// Clientes (modal propio: tiene varios campos)
+// Clientes (modal propio): la lista elige a quién modificar; el formulario sirve para el alta y la modificación
 
 const modalCliente = document.getElementById("modal-cliente");
 const formCliente = document.getElementById("form-cliente");
 const clienteUsername = document.getElementById("cliente-username");
 const clientePassword = document.getElementById("cliente-password");
 const clientePassword2 = document.getElementById("cliente-password2");
-const clienteProveedor = document.getElementById("cliente-proveedor");
+const clienteBuscarEmpresa = document.getElementById("cliente-buscar-empresa");
+const clienteEmpresas = document.getElementById("cliente-empresas");
 const clienteError = document.getElementById("cliente-error");
 const clienteGuardar = document.getElementById("cliente-guardar");
+const clienteBaja = document.getElementById("cliente-baja");
+const listaClientes = document.getElementById("lista-clientes");
+
+let clienteElegido = null;         // null: alta de un cliente nuevo
+let empresasElegidas = new Set();  // ids; se guardan aparte para no perder las que oculta el buscador
 
 function mostrarErrorCliente(texto) {
     clienteError.textContent = texto;
     clienteError.style.display = "block";
 }
 
-// El mismo formulario sirve para Modificar/Agregar o para Eliminar (este no pide contraseña)
-const clienteModoGuardar = document.getElementById("cliente-modo-guardar");
-const clienteModoEliminar = document.getElementById("cliente-modo-eliminar");
-let modoEliminarCliente = false;
-
-function ponerModoCliente(eliminar) {
-    modoEliminarCliente = eliminar;
-    clienteModoGuardar.classList.toggle("w3-green", !eliminar);
-    clienteModoEliminar.classList.toggle("w3-red", eliminar);
-    clienteModoGuardar.setAttribute("aria-pressed", String(!eliminar));
-    clienteModoEliminar.setAttribute("aria-pressed", String(eliminar));
-    document.getElementById("cliente-claves").style.display = eliminar ? "none" : "block";
-    clienteGuardar.textContent = eliminar ? "Eliminar cliente" : "Crear cliente";
-    clienteGuardar.classList.toggle("w3-green", !eliminar);
-    clienteGuardar.classList.toggle("w3-red", eliminar);
-    clientePassword.value = clientePassword2.value = "";
-    clienteError.style.display = "none";
+function mostrarCantidadDeEmpresas() {
+    const n = empresasElegidas.size;
+    document.getElementById("cliente-cantidad-empresas").textContent = `(${n} ${n === 1 ? "elegida" : "elegidas"})`;
 }
 
-clienteModoGuardar.addEventListener("click", () => ponerModoCliente(false));
-clienteModoEliminar.addEventListener("click", () => ponerModoCliente(true));
+function dibujarEmpresas() {
+    const buscado = clienteBuscarEmpresa.value.trim().toLowerCase();
+    const empresas = Object.entries(proveedoresPorId)
+        .filter(([, nombre]) => nombre.toLowerCase().includes(buscado))
+        .sort((a, b) => a[1].localeCompare(b[1]));
 
-async function eliminarCliente(username, supplierId) {
-    if (supplierId === "") return mostrarErrorCliente("Elegí un proveedor");
-    if (username.length < 3) return mostrarErrorCliente("Escribí el usuario a eliminar");
-
-    const nombreProveedor = proveedoresPorId[supplierId] ?? "";
-    const confirmado = await abrirModal({
-        titulo: "Eliminar cliente",
-        texto: `¿Desactivar al usuario "${username}" del proveedor ${nombreProveedor}? No va a poder entrar más. Se puede reactivar cargándolo de nuevo.`,
-        textoAceptar: "Sí, eliminar",
+    const filas = empresas.map(([clave, nombre]) => {
+        const id = Number(clave);
+        const etiqueta = document.createElement("label");
+        etiqueta.style.display = "block";
+        const casilla = document.createElement("input");
+        casilla.type = "checkbox";
+        casilla.checked = empresasElegidas.has(id);
+        casilla.addEventListener("change", () => {
+            if (casilla.checked) empresasElegidas.add(id);
+            else empresasElegidas.delete(id);
+            mostrarCantidadDeEmpresas();
+        });
+        etiqueta.append(casilla, ` ${nombre}`);
+        return etiqueta;
     });
-    if (confirmado === null) return;
-
-    clienteGuardar.disabled = true;
-    try {
-        const respuesta = await fetchConToken(
-            `${API_USUARIOS}${encodeURIComponent(username)}?supplier_id=${Number(supplierId)}`, { method: "DELETE" });
-        if (!respuesta.ok) {
-            const cuerpo = await respuesta.json().catch(() => ({}));
-            mostrarErrorCliente(cuerpo.detail ? textoDeError(cuerpo.detail) : `Error ${respuesta.status}`);
-            return;
-        }
-        cerrarModalCliente();
-        mostrarMensaje(`Cliente "${username}" eliminado`, "ok");
-    } catch (error) {
-        console.error("Error al eliminar el cliente:", error);
-        mostrarErrorCliente("No se pudo conectar con el servidor.");
-    } finally {
-        clienteGuardar.disabled = false;
+    if (filas.length === 0) {
+        const vacio = document.createElement("span");
+        vacio.className = "w3-text-grey w3-small";
+        vacio.textContent = buscado === "" ? "No hay proveedores cargados" : "Ninguna empresa coincide";
+        filas.push(vacio);
     }
+    clienteEmpresas.replaceChildren(...filas);
+    mostrarCantidadDeEmpresas();
 }
 
-// Lista de clientes cargados: elegir uno completa usuario y proveedor para modificarlo o darlo de baja
-const listaClientes = document.getElementById("lista-clientes");
+// cliente = null prepara el alta
+function elegirCliente(cliente) {
+    formCliente.reset();
+    clienteError.style.display = "none";
+    clienteElegido = cliente;
+    empresasElegidas = new Set(cliente?.supplier_ids ?? []);
+
+    clienteUsername.value = cliente?.username ?? "";
+    clienteUsername.readOnly = cliente !== null;
+    document.getElementById("cliente-titulo").textContent = cliente ? `Modificar "${cliente.username}"` : "Nuevo cliente";
+    document.getElementById("cliente-ayuda-clave").textContent =
+        cliente ? "(vacía = no cambia)" : "(mínimo 8 caracteres)";
+    clienteGuardar.textContent = !cliente ? "Crear cliente" : cliente.activo ? "Guardar" : "Guardar y reactivar";
+    clienteBaja.style.display = cliente?.activo ? "" : "none";
+    dibujarEmpresas();
+    (cliente ? clienteBuscarEmpresa : clienteUsername).focus();
+}
 
 async function cargarClientes() {
     mostrarFilaUnica("Cargando...", listaClientes, 3);
@@ -80,23 +84,16 @@ async function cargarClientes() {
         const clientes = await respuesta.json();
         if (clientes.length === 0) return mostrarFilaUnica("No hay clientes cargados", listaClientes, 3);
 
-        const filas = clientes.map((c) => {
+        listaClientes.replaceChildren(...clientes.map((c) => {
             const fila = document.createElement("tr");
             const usuario = document.createElement("td");
-            usuario.appendChild(crearBotonAccion(c.username, "w3-light-grey", () => {
-                clienteUsername.value = c.username;
-                clienteProveedor.value = String(c.supplier_id);
-                usuarioSugerido = "";
-                (modoEliminarCliente ? clienteGuardar : clientePassword).focus();
-            }));
-            fila.append(
-                usuario,
-                crearCelda(proveedoresPorId[c.supplier_id] ?? c.supplier_id),
-                crearCelda(c.activo ? "Activo" : "Dado de baja"),
-            );
+            usuario.appendChild(crearBotonAccion(c.username, "w3-light-grey", () => elegirCliente(c)));
+            const nombres = c.supplier_ids.map((id) => proveedoresPorId[id] ?? `#${id}`);
+            const empresas = crearCelda(nombres.length === 1 ? nombres[0] : `${nombres.length} empresas`);
+            empresas.title = nombres.join(", ");
+            fila.append(usuario, empresas, crearCelda(c.activo ? "Activo" : "Dado de baja"));
             return fila;
-        });
-        listaClientes.replaceChildren(...filas);
+        }));
     } catch (error) {
         console.error("Error al cargar los clientes:", error);
         mostrarFilaUnica("No se pudo cargar la lista de clientes", listaClientes, 3);
@@ -104,34 +101,17 @@ async function cargarClientes() {
 }
 
 function abrirModalCliente() {
-    formCliente.reset();
-    ponerModoCliente(false);
-    cargarClientes();
-
-    // Mismos proveedores que el formulario de tickets, ya cargados en proveedoresPorId
-    const proveedores = Object.entries(proveedoresPorId).sort((a, b) => a[1].localeCompare(b[1]));
-    const textoInicial = proveedores.length === 0 ? "No hay proveedores cargados" : "Elegí un proveedor";
-    const opciones = [crearOpcion("", textoInicial, true)];
-    for (const [id, nombre] of proveedores) opciones.push(crearOpcion(id, nombre));
-    clienteProveedor.replaceChildren(...opciones);
-
     modalCliente.style.display = "block";
-    setTimeout(() => clienteProveedor.focus(), 50);
+    elegirCliente(null);
+    cargarClientes();
 }
 
 function cerrarModalCliente() {
     modalCliente.style.display = "none";
     formCliente.reset(); // no dejar la contraseña escrita en el DOM
-    usuarioSugerido = "";
 }
 
-// Mismas reglas que ClienteCreate en el backend
-function validarCliente(username, password, password2, supplierId) {
-    if (supplierId === "") return "Elegí un proveedor";
-    return validarUsuarioYClave(username, password, password2);
-}
-
-// Mismas reglas que EmpleadoCreate en el backend (el cliente suma el proveedor)
+// Mismas reglas que EmpleadoCreate en el backend (el cliente suma sus empresas)
 function validarUsuarioYClave(username, password, password2) {
     if (username.length < 3 || username.length > 50) return "El usuario debe tener entre 3 y 50 caracteres";
     if (password.length < 8) return "La contraseña debe tener al menos 8 caracteres";
@@ -141,91 +121,70 @@ function validarUsuarioYClave(username, password, password2) {
     return null;
 }
 
-// "Juan Varela S.A." -> "juan_varela_s_a": minúsculas, sin acentos ni símbolos
-function sugerirUsuario(nombre) {
-    return nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-        .replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 50);
+// Mismas reglas que ClienteCreate y ClienteUpdate: al modificar, la contraseña vacía deja la que tiene
+function validarCliente(username, password, password2) {
+    if (empresasElegidas.size === 0) return "Elegí al menos una empresa";
+    if (clienteElegido && password === "" && password2 === "") return null;
+    return validarUsuarioYClave(username, password, password2);
 }
 
-// Al elegir proveedor se sugiere el usuario, sin pisar lo que el admin haya escrito a mano
-let usuarioSugerido = "";
-clienteProveedor.addEventListener("change", () => {
-    const actual = clienteUsername.value.trim();
-    if (actual !== "" && actual !== usuarioSugerido) return;
-    usuarioSugerido = sugerirUsuario(proveedoresPorId[clienteProveedor.value] ?? "");
-    clienteUsername.value = usuarioSugerido;
-});
-
-// Se parecen si, comparando solo letras y números, uno contiene al otro
-function usuarioCoincideConProveedor(username, nombreProveedor) {
-    const u = sugerirUsuario(username).replace(/_/g, "");
-    const p = sugerirUsuario(nombreProveedor).replace(/_/g, "");
-    return u.includes(p) || p.includes(u);
+// Devuelve true si salió bien; si no, deja el error en el modal para no perder lo que se escribió
+async function enviarCliente(url, opciones) {
+    clienteGuardar.disabled = clienteBaja.disabled = true;
+    try {
+        const respuesta = await fetchConToken(url, opciones);
+        if (respuesta.ok) return true;
+        const cuerpo = await respuesta.json().catch(() => ({}));
+        mostrarErrorCliente(cuerpo.detail ? textoDeError(cuerpo.detail) : `Error ${respuesta.status}`);
+    } catch (error) {
+        console.error("Error al guardar el cliente:", error);
+        mostrarErrorCliente("No se pudo conectar con el servidor.");
+    } finally {
+        clienteGuardar.disabled = clienteBaja.disabled = false;
+    }
+    return false;
 }
 
 formCliente.addEventListener("submit", async (event) => {
     event.preventDefault();
+    clienteError.style.display = "none";
     const username = clienteUsername.value.trim();
     const password = clientePassword.value; // la contraseña no se recorta
-    const supplierId = clienteProveedor.value;
-    if (modoEliminarCliente) return eliminarCliente(username, supplierId);
+    const error = validarCliente(username, password, clientePassword2.value);
+    if (error) return mostrarErrorCliente(error);
 
-    const error = validarCliente(username, password, clientePassword2.value, supplierId);
-    if (error) {
-        mostrarErrorCliente(error);
-        return;
-    }
-
-    // Aviso (no bloqueo) para no asignar el usuario de un proveedor a otro por error
-    const nombreProveedor = proveedoresPorId[supplierId] ?? "";
-    if (!usuarioCoincideConProveedor(username, nombreProveedor)) {
-        const seguir = await abrirModal({
-            titulo: "¿Usuario y proveedor correctos?",
-            texto: `El usuario "${username}" no se parece al proveedor "${nombreProveedor}". ¿Querés asignarlo igual a ese proveedor?`,
-            textoAceptar: "Sí, es correcto",
-        });
-        if (seguir === null) return;
-    }
-
-    clienteGuardar.disabled = true;
-    try {
-        const pedido = (method) => fetchConToken(API_USUARIOS, {
-            method,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username, password, supplier_id: Number(supplierId) }),
-        });
-        let respuesta = await pedido("POST");
-        let modificado = false;
-        if (respuesta.status === 409) {
-            // El usuario ya existe: ofrecer cambiarle contraseña y proveedor
-            const confirmado = await abrirModal({
-                titulo: "El usuario ya existe",
-                texto: `"${username}" ya está creado. ¿Querés modificarlo con la nueva contraseña y el proveedor ${nombreProveedor}?`,
-                textoAceptar: "Sí, modificar",
-            });
-            if (confirmado === null) return; // eligió que no: el formulario queda como estaba
-            respuesta = await pedido("PUT");
-            modificado = true;
-        }
-        if (!respuesta.ok) {
-            // El error se muestra dentro del modal para no perder lo que se escribió
-            const cuerpo = await respuesta.json().catch(() => ({}));
-            mostrarErrorCliente(cuerpo.detail ? textoDeError(cuerpo.detail) : `Error ${respuesta.status}`);
-            return;
-        }
-        const creado = await respuesta.json();
-        cerrarModalCliente();
-        mostrarMensaje(`Cliente "${creado.username}" ${modificado ? "modificado" : "creado"} para ${proveedoresPorId[creado.supplier_id] ?? "el proveedor " + creado.supplier_id}`, "ok");
-    } catch (error) {
-        console.error("Error al crear el cliente:", error);
-        mostrarErrorCliente("No se pudo conectar con el servidor.");
-    } finally {
-        clienteGuardar.disabled = false;
-    }
+    const datos = { username, supplier_ids: [...empresasElegidas] };
+    if (password !== "") datos.password = password;
+    const modificando = clienteElegido !== null;
+    const guardado = await enviarCliente(API_USUARIOS, {
+        method: modificando ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datos),
+    });
+    if (!guardado) return;
+    cerrarModalCliente();
+    mostrarMensaje(`Cliente "${username}" ${modificando ? "modificado" : "creado"}`, "ok");
 });
 
+clienteBaja.addEventListener("click", async () => {
+    const { username } = clienteElegido;
+    const confirmado = await abrirModal({
+        titulo: "Dar de baja",
+        texto: `¿Dar de baja a "${username}"? No va a poder entrar más. Se puede reactivar desde esta misma pantalla.`,
+        textoAceptar: "Sí, dar de baja",
+    });
+    if (confirmado === null) return;
+    if (!await enviarCliente(`${API_USUARIOS}${encodeURIComponent(username)}`, { method: "DELETE" })) return;
+    cerrarModalCliente();
+    mostrarMensaje(`Cliente "${username}" dado de baja`, "ok");
+});
+
+clienteBuscarEmpresa.addEventListener("input", dibujarEmpresas);
+clienteBuscarEmpresa.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") event.preventDefault(); // Enter en el buscador no guarda el formulario
+});
+document.getElementById("cliente-nuevo").addEventListener("click", () => elegirCliente(null));
 document.getElementById("cliente-cancelar").addEventListener("click", cerrarModalCliente);
 modalCliente.addEventListener("click", (event) => {
     if (event.target === modalCliente) cerrarModalCliente(); // clic en el fondo oscuro
 });
-

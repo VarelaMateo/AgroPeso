@@ -59,7 +59,7 @@ def test_sin_token_responde_401():
 
 
 def test_cliente_recibe_403():
-    app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
+    app.dependency_overrides[get_current_user] = lambda: UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1])
     assert client.get("/estadisticas/?anio=2026").status_code == 403
 
 

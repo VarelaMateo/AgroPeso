@@ -204,6 +204,12 @@
 
     <!-- Filtros combinables (AND): afectan "Todos los tickets", el total neto filtrado y la descarga -->
     <section class="barra-filtros" aria-label="Filtros">
+      <div id="filtro-empresa-caja" class="filtro" style="display: none;">
+        <label for="filtro-empresa">Empresa</label>
+        <select id="filtro-empresa">
+          <option value="">Todas las empresas</option>
+        </select>
+      </div>
       <div class="filtro">
         <label for="filtro-producto">Producto</label>
         <select id="filtro-producto">
@@ -233,7 +239,7 @@
           <table class="w3-table w3-hoverable">
             <thead>
               <tr>
-                <th>ID</th><th>Fecha y hora</th><th>Chofer</th><th>Patente</th><th>Producto</th>
+                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-todos" style="display: none;">Empresa</th><th>Chofer</th><th>Patente</th><th>Producto</th>
                 <th>Tara</th><th>Bruto</th><th>Neto</th><th>Estado</th>
               </tr>
             </thead>
@@ -255,7 +261,7 @@
           <table class="w3-table w3-hoverable">
             <thead>
               <tr>
-                <th>ID</th><th>Fecha y hora</th><th>Patente</th><th>Producto</th><th>Neto</th><th>Estado</th>
+                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-mes" style="display: none;">Empresa</th><th>Patente</th><th>Producto</th><th>Neto</th><th>Estado</th>
               </tr>
             </thead>
             <tbody id="tabla-mes">

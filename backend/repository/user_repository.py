@@ -3,7 +3,7 @@ from typing import Optional
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from models.user_model import IntentoLoginDB, Rol, User, UserDB
+from models.user_model import IntentoLoginDB, Rol, User, UserDB, UserSupplierDB
 from utils.exceptions import UsuarioDuplicadoError
 
 class UserRepository:
@@ -42,7 +42,11 @@ class UserRepository:
     def update_user(self, user: User) -> User:
         user_db = self.session.get(UserDB, user.id)
         user_db.password_hash = user.password_hash
-        user_db.supplier_id = user.supplier_id
+        # Solo se agregan y se sacan las que cambiaron; las demás filas no se tocan
+        pedidas = set(user.supplier_ids)
+        actuales = {e.supplier_id for e in user_db.empresas}
+        user_db.empresas = [e for e in user_db.empresas if e.supplier_id in pedidas] + [
+            UserSupplierDB(supplier_id = s) for s in sorted(pedidas - actuales)]
         user_db.activo = user.activo
         self.session.commit()
         self.session.refresh(user_db)
@@ -54,7 +58,7 @@ class UserRepository:
             username = user.username,
             password_hash = user.password_hash,
             rol = user.rol.value,
-            supplier_id = user.supplier_id,
+            empresas = [UserSupplierDB(supplier_id = s) for s in sorted(set(user.supplier_ids))],
             activo = user.activo
         )
 
@@ -81,6 +85,6 @@ class UserRepository:
             username = user_db.username,
             password_hash = user_db.password_hash,
             rol = Rol(user_db.rol),
-            supplier_id = user_db.supplier_id,
+            supplier_ids = sorted(e.supplier_id for e in user_db.empresas),
             activo = user_db.activo
         )

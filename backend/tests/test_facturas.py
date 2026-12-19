@@ -8,7 +8,7 @@ from models.user_model import Rol, UsuarioActual
 client = TestClient(app)
 
 ADMIN = UsuarioActual(username="admin_test", rol=Rol.ADMIN)
-CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
+CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1])
 FACTURA = {"numero_factura": "TEST-0001", "fecha_factura": "2025-04-05", "ticket_ids": [1], "total": 1250000.5,
            "pagado": False}
 
@@ -213,14 +213,35 @@ def test_cliente_ve_solo_sus_facturas_vigentes_con_lo_que_debe_y_pago(session, p
     client.patch(f"/facturas/{ids['TEST-0001']}/pago", json={"pagado": True, "metodo_pago": "Efectivo"})
     client.patch(f"/facturas/{ids['TEST-0003']}/anular", json={"motivo": "Total mal cargado"})
 
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=proveedor.id))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[proveedor.id]))
     r = client.get("/facturas/mias")
     assert r.status_code == 200, r.text
     cuenta = r.json()
     assert sorted(f["numero_factura"] for f in cuenta["facturas"]) == ["TEST-0001", "TEST-0002"]
     assert (cuenta["total_pagado"], cuenta["total_adeudado"]) == (100.1, 100.1)
-    como(UsuarioActual(username="otro", rol=Rol.CLIENTE, supplier_id=proveedor.id + 1000))
+    como(UsuarioActual(username="otro", rol=Rol.CLIENTE, supplier_ids=[proveedor.id + 1000]))
     assert client.get("/facturas/mias").json() == {"facturas": [], "total_pagado": 0, "total_adeudado": 0}
+
+
+def test_cliente_con_varias_empresas_ve_el_estado_de_cuenta_de_todas_o_de_una(session, proveedor):
+    from models.suppliers import Supplier
+    admin_con_base(session)
+    segunda = Supplier(name="Segunda empresa de prueba")
+    ajena = Supplier(name="Empresa ajena de prueba")
+    session.add_all([segunda, ajena])
+    session.commit()
+    facturar(proveedor, pesada(proveedor, "2025-03-10"), numero_factura="TEST-0001", total=100)
+    facturar(segunda, pesada(segunda, "2025-03-11"), numero_factura="TEST-0002", total=50)
+    facturar(ajena, pesada(ajena, "2025-03-12"), numero_factura="TEST-0003", total=999)
+
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[proveedor.id, segunda.id]))
+    todas = client.get("/facturas/mias").json()
+    assert sorted(f["numero_factura"] for f in todas["facturas"]) == ["TEST-0001", "TEST-0002"]
+    assert todas["total_adeudado"] == 150
+    una = client.get(f"/facturas/mias?supplier_id={segunda.id}").json()
+    assert [f["numero_factura"] for f in una["facturas"]] == ["TEST-0002"] and una["total_adeudado"] == 50
+    # Pedir una empresa que no es suya no muestra nada
+    assert client.get(f"/facturas/mias?supplier_id={ajena.id}").json()["facturas"] == []
 
 
 # --- Pago por separado de una pesada sin facturar ---

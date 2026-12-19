@@ -172,16 +172,16 @@ class TicketService:
 
     def obtener_ticket_de_usuario(self, ticket_id: int, user) -> Ticket:
         ticket = self.obtener_ticket(ticket_id)
-        if user.rol == Rol.CLIENTE and ticket.supplier_id != user.supplier_id:
+        if user.rol == Rol.CLIENTE and ticket.supplier_id not in user.supplier_ids:
             raise TicketNoEncontradoError(f"No existe el ticket con id {ticket_id}")
         return ticket
     
-    # Un cliente solo ve lo de su proveedor, aunque pida otro supplier_id; sin proveedor no ve nada (None)
+    # Un cliente solo ve lo de sus empresas: si pide otro supplier_id no encuentra nada; sin empresas no ve nada (None)
     def _filtros_de_usuario(self, user, filtros: dict) -> Optional[dict]:
         if user.rol == Rol.CLIENTE:
-            if user.supplier_id is None:
+            if not user.supplier_ids:
                 return None
-            return {**filtros, "supplier_id": user.supplier_id}
+            return {**filtros, "supplier_ids": user.supplier_ids}
         return filtros
 
     def obtener_todos_los_tickets (self, user, estado: Optional[EstadoTicket] = None, **filtros) -> list[Ticket]:

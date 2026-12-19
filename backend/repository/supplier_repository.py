@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from models.factura_model import FacturaDB
 from models.suppliers import Supplier, SupplierEntity
 from models.ticket_model import TicketDB
-from models.user_model import UserDB
+from models.user_model import UserSupplierDB
 from utils.exceptions import ProveedorDuplicadoError
 
 class SupplierRepository:
@@ -77,8 +77,8 @@ class SupplierRepository:
     def supplier_en_uso(self, supplier_id: int) -> bool:
         """True si algún ticket, factura o cliente apunta al proveedor."""
         return any(
-            self.session.scalars(select(tabla.id).where(tabla.supplier_id == supplier_id).limit(1)).first() is not None
-            for tabla in (TicketDB, FacturaDB, UserDB)
+            self.session.scalars(select(tabla.supplier_id).where(tabla.supplier_id == supplier_id).limit(1)).first() is not None
+            for tabla in (TicketDB, FacturaDB, UserSupplierDB)
         )
 
     def delete_supplier(self, supplier_id: int) -> None:

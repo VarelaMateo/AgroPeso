@@ -30,12 +30,14 @@ class RepositorioEnMemoria:
         self.tickets[ticket.id] = ticket
         return ticket
 
-    def get_all_tickets(self, estado=None, supplier_id=None, **_):
+    def get_all_tickets(self, estado=None, supplier_id=None, supplier_ids=None, **_):
         tickets = list(self.tickets.values())   # usá cómo guardás los tickets
         if estado is not None:
             tickets = [t for t in tickets if t.estado == estado]
         if supplier_id is not None:
             tickets = [t for t in tickets if t.supplier_id == supplier_id]
+        if supplier_ids is not None:
+            tickets = [t for t in tickets if t.supplier_id in supplier_ids]
         return tickets
 
 
@@ -182,7 +184,7 @@ def test_cliente_solo_ve_tickets_de_su_proveedor(service):
     service.registrar_pesada(crear_ticket(15160, 48260, supplier_id=1))
     service.registrar_pesada(crear_ticket(14300, None, supplier_id=2))
 
-    cliente = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=1)
+    cliente = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_ids=[1])
     tickets = service.obtener_todos_los_tickets(cliente)
 
     assert len(tickets) == 2
@@ -197,19 +199,19 @@ def test_admin_ve_tickets_de_todos_los_proveedores(service):
 
 def test_cliente_sin_proveedor_no_ve_nada(service):
     service.registrar_pesada(crear_ticket(15160, None, supplier_id=1))
-    sin_proveedor = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=None)
+    sin_proveedor = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_ids=[])
     assert service.obtener_todos_los_tickets(sin_proveedor) == []
 
 
 def test_cliente_puede_ver_su_propio_ticket_por_id(service):
     ticket = service.registrar_pesada(crear_ticket(15160, None, supplier_id=1))
-    cliente = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=1)
+    cliente = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_ids=[1])
     assert service.obtener_ticket_de_usuario(ticket.id, cliente).id == ticket.id
 
 
 def test_cliente_no_puede_ver_ticket_de_otro_proveedor(service):
     ajeno = service.registrar_pesada(crear_ticket(15160, None, supplier_id=2))
-    cliente = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=1)
+    cliente = UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_ids=[1])
     with pytest.raises(TicketNoEncontradoError):
         service.obtener_ticket_de_usuario(ajeno.id, cliente)
 
