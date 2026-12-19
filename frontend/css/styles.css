@@ -105,6 +105,12 @@
 .tema-oscuro .titulo-tarjeta { margin: 0; font-size: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
 .tema-oscuro .ayuda { margin: 4px 0 14px; font-size: 13px; color: var(--texto-suave); }
 
+/* Mis facturas del cliente con varias empresas: un bloque por empresa con su nombre arriba */
+.tema-oscuro #bloques-empresas { display: flex; flex-direction: column; gap: 36px; }
+.tema-oscuro .bloque-empresa { display: flex; flex-direction: column; gap: 20px; }
+.tema-oscuro .titulo-empresa { margin: 0 0 -8px; font-size: 20px; font-weight: 600; color: var(--acento); }
+.tema-oscuro .titulo-empresa[hidden] { display: none; }
+
 /* Datos de la empresa arriba de las pesadas de un proveedor (facturas.html) */
 .tema-oscuro .datos-empresa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin: 4px 0 12px; }
 .tema-oscuro .dato-etiqueta { font-size: 13px; color: var(--texto-suave); }

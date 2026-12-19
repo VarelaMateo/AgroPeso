@@ -57,47 +57,56 @@
       </div>
     </section>
 
-    <!-- Estado de cuenta: facturas vigentes, cuánto debe y cuánto pagó (sigue al filtro de empresa) -->
-    <section class="tarjeta">
-      <h2 class="titulo-tarjeta">Mis facturas</h2>
-      <p id="estado-cuenta" class="ayuda" role="status"></p>
-      <div class="tabla-contenedor">
-        <table class="tabla">
-          <thead>
-            <tr>
-              <th>N° Factura</th><th>Fecha</th><th id="columna-empresa-facturas" style="display: none;">Empresa</th><th>Período</th><th>Pesadas</th><th>Total</th><th>Estado</th>
-            </tr>
-          </thead>
-          <tbody id="tabla-facturas">
-            <tr><td colspan="6" class="centrado">Cargando...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Pesadas con su estado de facturación -->
-    <section class="tarjeta">
-      <h2 class="titulo-tarjeta">Mis pesadas</h2>
-      <p class="ayuda">Estado de facturación de cada pesada.</p>
-      <div class="tabla-contenedor">
-        <table class="tabla">
-          <thead>
-            <tr>
-              <th>N° Ticket</th><th>Fecha</th><th id="columna-empresa" style="display: none;">Empresa</th><th>Producto</th><th>Patente</th><th>Peso neto (kg)</th><th>Facturación</th>
-            </tr>
-          </thead>
-          <tbody id="tabla-pesadas">
-            <tr><td colspan="6" class="centrado">Cargando...</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div id="paginador" class="centrado" style="display: none; margin-top: 8px;">
-        <button id="paginador-anterior" type="button" class="boton boton-gris">‹ Anterior</button>
-        <span id="paginador-texto" style="margin: 0 12px;"></span>
-        <button id="paginador-siguiente" type="button" class="boton boton-gris">Siguiente ›</button>
-      </div>
-    </section>
+    <!-- Un bloque por empresa (con una sola empresa, uno solo y sin nombre): sus facturas y sus pesadas -->
+    <div id="bloques-empresas"></div>
   </main>
+
+  <template id="plantilla-empresa">
+    <div class="bloque-empresa">
+      <h2 class="titulo-empresa" hidden></h2>
+
+      <!-- Estado de cuenta: facturas vigentes, cuánto debe y cuánto pagó -->
+      <section class="tarjeta">
+        <h2 class="titulo-tarjeta">Mis facturas</h2>
+        <p class="ayuda estado-cuenta" role="status"></p>
+        <div class="tabla-contenedor">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>N° Factura</th><th>Fecha</th><th>Período</th><th>Pesadas</th><th>Total</th><th>Estado</th>
+              </tr>
+            </thead>
+            <tbody class="tabla-facturas">
+              <tr><td colspan="6" class="centrado">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Pesadas con su estado de facturación -->
+      <section class="tarjeta">
+        <h2 class="titulo-tarjeta">Mis pesadas</h2>
+        <p class="ayuda contador-pesadas" role="status">Estado de facturación de cada pesada.</p>
+        <div class="tabla-contenedor">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>N° Ticket</th><th>Fecha</th><th>Producto</th><th>Patente</th><th>Peso neto (kg)</th><th>Facturación</th>
+              </tr>
+            </thead>
+            <tbody class="tabla-pesadas">
+              <tr><td colspan="6" class="centrado">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="paginador centrado" hidden style="margin-top: 8px;">
+          <button type="button" class="boton boton-gris paginador-anterior">‹ Anterior</button>
+          <span class="paginador-texto" style="margin: 0 12px;"></span>
+          <button type="button" class="boton boton-gris paginador-siguiente">Siguiente ›</button>
+        </div>
+      </section>
+    </div>
+  </template>
 
   <script src="../js/auth.js"></script>
   <script src="../js/exportar.js"></script>
