@@ -1657,3 +1657,12 @@ Con los gastos cargados (MejorasVentas-044), la facturación del año tiene que 
 - `pytest`: 310 pasan (nuevos: gastos restados de la facturación, por mes y por categoría, y el repositorio contra la base).
 - En el navegador con el backend local y datos de prueba: tarjetas, los dos gráficos nuevos y la tabla cuadran (neto anual de la tabla = facturación anual esperada). Sin errores de consola. No se probó en celular.
 
+
+## MejorasVentas-047: nuevo orden en la pantalla del cliente
+
+- `cliente.html`: primero las estadísticas, después *Tickets del mes* y abajo *Todos los tickets*, las dos tablas a todo el ancho.
+- El buscador, los filtros y *Descargar Excel* pasan junto a *Todos los tickets*, la única tabla que cambian. *Total neto filtrado* deja de ser tarjeta y queda al lado de los filtros.
+
+### Verificación
+
+- En el navegador con el backend local: orden, datos y filtros en PC y a 375 px de ancho, sin errores de consola.
