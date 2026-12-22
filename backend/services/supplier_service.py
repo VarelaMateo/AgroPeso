@@ -10,7 +10,7 @@ class SupplierService:
     def obtener_todos_los_proveedores(self, user) -> list[SupplierEntity]:
         todos = self.repository.get_all_suppliers()
         if user.rol == Rol.CLIENTE:
-            return [s for s in todos if s.id == user.supplier_id]
+            return [s for s in todos if s.id in user.supplier_ids]
         return todos
 
     def crear_proveedor(self, supplier: SupplierEntity) -> SupplierEntity:

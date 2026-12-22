@@ -141,7 +141,7 @@ def test_origen_no_permitido_no_recibe_cors():
 @pytest.mark.parametrize("clave", ["corta1", "berg_cliente", "BERG_CLIENTE  "])
 def test_clave_de_cliente_corta_o_igual_al_usuario(clave):
     with pytest.raises(ValidationError):
-        ClienteCreate(username="berg_cliente", password=clave, supplier_id=1)
+        ClienteCreate(username="berg_cliente", password=clave, supplier_ids=[1])
 
 
 def test_peso_mayor_al_tope_de_la_base_responde_422():

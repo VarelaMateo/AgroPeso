@@ -61,7 +61,7 @@ def test_cliente_solo_ve_su_proveedor():
     service = SupplierService(RepositorioEnMemoria())
     service.crear_proveedor(SupplierEntity(name="Berg"))
     service.crear_proveedor(SupplierEntity(name="Otro"))
-    cliente = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
+    cliente = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1])
     visibles = service.obtener_todos_los_proveedores(cliente)
     assert [s.id for s in visibles] == [1]
     

@@ -369,51 +369,52 @@
     </div>
   </div>
 
-  <!-- Modal de alta de cliente (varios campos) -->
+  <!-- Modal de clientes: a la izquierda la lista; a la derecha usuario, empresas que puede ver y contraseña -->
   <div id="modal-cliente" class="w3-modal">
-    <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 420px;">
+    <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 820px;">
       <header class="w3-container w3-green">
-        <h3>Cargar cliente</h3>
+        <h3>Clientes</h3>
       </header>
-      <div class="w3-bar w3-light-grey">
-        <button type="button" id="cliente-modo-guardar" class="w3-bar-item w3-button w3-half" aria-pressed="true">Modificar/Agregar</button>
-        <button type="button" id="cliente-modo-eliminar" class="w3-bar-item w3-button w3-half" aria-pressed="false">Eliminar</button>
+      <div class="w3-row">
+        <section class="w3-half w3-container w3-padding-16" aria-label="Clientes cargados">
+          <button type="button" id="cliente-nuevo" class="w3-button w3-round w3-green">+ Nuevo cliente</button>
+          <p class="w3-small w3-text-grey">Tocá un cliente para modificarlo</p>
+          <div style="max-height: 360px; overflow: auto;">
+            <table class="w3-table w3-bordered w3-hoverable w3-small">
+              <thead><tr class="w3-text-green"><th>Usuario</th><th>Empresas</th><th>Estado</th></tr></thead>
+              <tbody id="lista-clientes"></tbody>
+            </table>
+          </div>
+        </section>
+        <form id="form-cliente" class="w3-half w3-container w3-padding-16" novalidate>
+          <h4 id="cliente-titulo" class="w3-text-green">Nuevo cliente</h4>
+          <p>
+            <label for="cliente-username" class="w3-text-grey">Usuario</label>
+            <input id="cliente-username" class="w3-input w3-border w3-round" maxlength="50" autocomplete="off">
+          </p>
+          <label for="cliente-buscar-empresa" class="w3-text-grey">
+            Empresas que puede ver <small id="cliente-cantidad-empresas"></small>
+          </label>
+          <input id="cliente-buscar-empresa" type="search" class="w3-input w3-border w3-round" placeholder="Buscar empresa..." autocomplete="off">
+          <div id="cliente-empresas" class="w3-border w3-round w3-padding-small" role="group" aria-label="Empresas"
+               style="max-height: 180px; overflow: auto; margin-top: 4px;"></div>
+          <p>
+            <label for="cliente-password" class="w3-text-grey">Contraseña <small id="cliente-ayuda-clave"></small></label>
+            <input id="cliente-password" type="password" class="w3-input w3-border w3-round" autocomplete="new-password">
+          </p>
+          <p>
+            <label for="cliente-password2" class="w3-text-grey">Repetir contraseña</label>
+            <input id="cliente-password2" type="password" class="w3-input w3-border w3-round" autocomplete="new-password">
+          </p>
+          <p id="cliente-error" class="w3-text-red w3-small" role="alert" style="display: none;"></p>
+          <button type="button" id="cliente-baja" class="w3-button w3-round w3-red" style="display: none;">Dar de baja</button>
+          <div class="w3-right">
+            <button type="button" id="cliente-cancelar" class="w3-button w3-round w3-light-grey">Cerrar</button>
+            <button type="submit" id="cliente-guardar" class="w3-button w3-round w3-green">Crear cliente</button>
+          </div>
+          <div class="w3-clear"></div>
+        </form>
       </div>
-      <div class="w3-container w3-padding-small">
-        <p class="w3-small w3-text-grey" style="margin: 4px 0;">Clientes cargados (tocá uno para completar el formulario)</p>
-        <div style="max-height: 180px; overflow: auto;">
-          <table class="w3-table w3-bordered w3-hoverable w3-small">
-            <thead><tr class="w3-text-green"><th>Usuario</th><th>Proveedor</th><th>Estado</th></tr></thead>
-            <tbody id="lista-clientes"></tbody>
-          </table>
-        </div>
-      </div>
-      <form id="form-cliente" class="w3-container w3-padding-16" novalidate>
-        <p>
-          <label for="cliente-proveedor" class="w3-text-grey">Proveedor</label>
-          <select id="cliente-proveedor" class="w3-select w3-border w3-round"></select>
-        </p>
-        <p>
-          <label for="cliente-username" class="w3-text-grey">Usuario</label>
-          <input id="cliente-username" class="w3-input w3-border w3-round" maxlength="50" autocomplete="off">
-        </p>
-        <div id="cliente-claves">
-        <p>
-          <label for="cliente-password" class="w3-text-grey">Contraseña <small>(mínimo 8 caracteres)</small></label>
-          <input id="cliente-password" type="password" class="w3-input w3-border w3-round" autocomplete="new-password">
-        </p>
-        <p>
-          <label for="cliente-password2" class="w3-text-grey">Repetir contraseña</label>
-          <input id="cliente-password2" type="password" class="w3-input w3-border w3-round" autocomplete="new-password">
-        </p>
-        </div>
-        <p id="cliente-error" class="w3-text-red w3-small" style="display: none;"></p>
-        <div class="w3-right">
-          <button type="button" id="cliente-cancelar" class="w3-button w3-round w3-light-grey">Cancelar</button>
-          <button type="submit" id="cliente-guardar" class="w3-button w3-round w3-green">Crear cliente</button>
-        </div>
-        <div class="w3-clear"></div>
-      </form>
     </div>
   </div>
 

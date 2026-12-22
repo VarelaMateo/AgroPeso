@@ -30,6 +30,9 @@ class FacturaService:
     def obtener_facturas(self, supplier_id: Optional[int] = None) -> list[Factura]:
         return self.repository.get_all_facturas(supplier_id)
 
+    def obtener_facturas_de_empresas(self, supplier_ids: list[int]) -> list[Factura]:
+        return self.repository.get_facturas_de_empresas(supplier_ids)
+
     def registrar_pago(self, factura_id: int, pagado: bool, metodo_pago: Optional[str]) -> Factura:
         self._no_anulada(factura_id)
         actualizada = self.repository.actualizar_pago(factura_id, pagado, metodo_pago)

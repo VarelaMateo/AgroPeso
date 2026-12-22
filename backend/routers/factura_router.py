@@ -42,12 +42,15 @@ def listar_facturas(supplier_id: Optional[int] = None, db: Session = Depends(get
     return crear_servicio(db).obtener_facturas(supplier_id)
 
 
-# Estado de cuenta del cliente: solo sus facturas vigentes, sin quién anuló ni otras internas del admin
+# Estado de cuenta del cliente: solo las facturas vigentes de sus empresas, sin quién anuló ni otras internas del admin.
+# supplier_id elige una de sus empresas; si no es suya no encuentra nada (no se distingue de "no existe")
 @router.get("/mias", response_model=EstadoDeCuenta)
-def mis_facturas(db: Session = Depends(get_db), user: UsuarioActual = Depends(get_current_user)):
-    if user.rol != Rol.CLIENTE or user.supplier_id is None:
+def mis_facturas(supplier_id: Optional[int] = None, db: Session = Depends(get_db),
+                 user: UsuarioActual = Depends(get_current_user)):
+    if user.rol != Rol.CLIENTE or not user.supplier_ids:
         raise HTTPException(status_code=403, detail="Solo un cliente tiene estado de cuenta")
-    facturas = [f for f in crear_servicio(db).obtener_facturas(user.supplier_id) if not f.anulada]
+    empresas = user.supplier_ids if supplier_id is None else [s for s in user.supplier_ids if s == supplier_id]
+    facturas = [f for f in crear_servicio(db).obtener_facturas_de_empresas(empresas) if not f.anulada]
     return EstadoDeCuenta(
         facturas=facturas,
         total_pagado=round(sum(f.total for f in facturas if f.pagado), 2),
