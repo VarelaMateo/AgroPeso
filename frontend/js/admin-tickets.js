@@ -135,6 +135,7 @@ async function cargarTickets() {
     } catch(error) {
         console.error("Error al cargar las estadísticas: ", error);
     }
+    await cargarSolicitudes(); // antes de la tabla: marca las pesadas con algo pendiente
     await renderizarTabla();
 }
 
@@ -314,6 +315,7 @@ function abrirModalEditar(ticket) {
         : "Dejá el peso bruto vacío para que siga abierto, o cargalo para cerrarlo.";
     actualizarNetoEditar();
     cargarCambiosDelTicket(ticket.id);
+    dibujarSolicitudesDeEdicion(ticket.id);
 
     modalEditar.style.display = "block";
     setTimeout(() => editarChofer.focus(), 50);

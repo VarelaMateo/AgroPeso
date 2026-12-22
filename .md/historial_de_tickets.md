@@ -1657,3 +1657,43 @@ Con los gastos cargados (MejorasVentas-044), la facturación del año tiene que 
 - `pytest`: 310 pasan (nuevos: gastos restados de la facturación, por mes y por categoría, y el repositorio contra la base).
 - En el navegador con el backend local y datos de prueba: tarjetas, los dos gráficos nuevos y la tabla cuadran (neto anual de la tabla = facturación anual esperada). Sin errores de consola. No se probó en celular.
 
+
+## MejorasVentas-047: nuevo orden en la pantalla del cliente
+
+- `cliente.html`: primero las estadísticas, después *Tickets del mes* y abajo *Todos los tickets*, las dos tablas a todo el ancho.
+- El buscador, los filtros y *Descargar Excel* pasan junto a *Todos los tickets*, la única tabla que cambian. *Total neto filtrado* deja de ser tarjeta y queda al lado de los filtros.
+
+### Verificación
+
+- En el navegador con el backend local: orden, datos y filtros en PC y a 375 px de ancho, sin errores de consola.
+
+## MejorasVentas-048: solicitudes de los clientes (backend)
+
+Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o tiene una duda sobre ella, y no tenía cómo avisarlo desde la app.
+
+- Tabla `ticket_solicitudes` (migración `0012`): pesada, usuario, tipo (`cambio_empresa` o `consulta`), empresa pedida, mensaje, estado, respuesta y quién la resolvió. Entra en el backup. Una empresa nombrada en una solicitud no se puede borrar.
+- API `/solicitudes`: el cliente crea y ve las suyas; solo el admin ve las pendientes y las resuelve (el empleado no).
+- Pedir el cambio no toca la pesada. Al aprobarlo se usa la edición de siempre: mismas reglas e historial de cambios, y se guarda junto con la solicitud (las dos o ninguna). Una pesada facturada o anulada no cambia de empresa; sí admite consultas.
+
+### Verificación
+
+- `pytest`: 343 pasan (17 nuevos en `test_solicitudes.py`: permisos, pesadas y empresas ajenas, repetidas, aprobar, rechazar, responder, facturada después del pedido y backup).
+
+## MejorasVentas-049: pedir cambio de empresa y consultar desde cada pesada (cliente)
+
+- `cliente.html` + `cliente-solicitudes.js`: columna *Solicitudes* en las dos tablas. *Cambiar empresa* (solo con más de una empresa y si la pesada no está facturada ni anulada) y *Consulta*. Mientras no se resuelve, el botón dice *pendiente*; cuando el admin contesta aparece *Ver respuesta*.
+
+### Verificación
+
+- En el navegador con el backend local: pedir un cambio, consulta vacía rechazada, consulta en una pesada facturada, ver lo mandado. Sin errores de consola.
+
+## MejorasVentas-050: resolver las solicitudes desde el panel (admin)
+
+- `admin.html` + `admin-solicitudes.js`: botón **Pendientes (N)** arriba (naranja si hay algo) con todas, aunque la pesada no esté en la tabla. La pesada con algo pendiente se marca en *Acciones*, y al abrir *Editar* se ve quién lo pidió, cuándo y qué escribió.
+- Cambio de empresa: *Aprobar* (avisa si la pesada ya está pagada, porque el pago pasa a la nueva empresa) o *Rechazar* con motivo opcional. Consulta: *Responder*. El empleado no ve nada de esto.
+- La cantidad se actualiza al abrir el panel, al abrir *Pendientes* y después de cada cambio en los tickets; no se refresca sola.
+
+### Verificación
+
+- `pytest`: 343 pasan.
+- En el navegador con el backend local: aprobar desde *Editar*, responder una consulta de una pesada facturada, rechazar, aviso de pesada pagada, panel del empleado sin el botón y la respuesta en la pantalla del cliente, también en modo oscuro. Sin errores de consola.

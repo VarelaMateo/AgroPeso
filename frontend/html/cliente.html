@@ -46,7 +46,7 @@
       background: var(--gris-panel);
       border-radius: 20px;
       padding: 16px;
-      height: 360px;
+      max-height: 360px;
       overflow: auto;
     }
 
@@ -66,6 +66,9 @@
       outline: none;
       border-color: var(--azul-oscuro);
     }
+
+    .caja-buscador { max-width: 720px; }
+    .neto-filtrado { margin: 12px 8px; }
 
     .btn-buscar {
       width: 44px;
@@ -90,7 +93,7 @@
       background: linear-gradient(160deg, var(--azul-oscuro), var(--azul-claro));
     }
 
-    /* Filtros combinables debajo de la barra */
+    /* Filtros combinables arriba de "Todos los tickets" */
     .barra-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 12px 8px 0; }
     .barra-filtros .filtro { display: flex; flex-direction: column; min-width: 150px; }
     .barra-filtros label { font-size: 12px; padding-left: 12px; color: #757575; }
@@ -107,6 +110,12 @@
       padding: 6px 14px;
       cursor: pointer;
     }
+
+    /* Botones de cada pesada (los arma cliente-solicitudes.js) */
+    .btn-solicitud { padding: 3px 10px; margin: 2px; font-size: 12px; white-space: nowrap; color: inherit; }
+    .btn-solicitud.pendiente { border-color: #ff9800; }
+    .btn-solicitud.resuelta { border-color: var(--azul-claro); }
+    .solicitud-previa { border-left: 3px solid var(--azul-claro); padding: 4px 10px; margin: 8px 0; overflow-wrap: anywhere; }
 
     /* Acceso a Mis Facturas: mismo estilo que Descargar Excel */
     .btn-facturas {
@@ -171,28 +180,12 @@
     <!-- Barra superior -->
     <header class="barra-superior">
       <div class="w3-row">
-        <div class="w3-col m3 s12 w3-padding w3-center">
+        <div class="w3-col m6 s12 w3-padding">
           <span class="marca-nombre w3-small w3-text-grey">AgroPeso</span><br>
           <b id="nombre-proveedor" class="nombre-proveedor">Cargando...</b>
         </div>
 
-        <div class="w3-col m5 s12">
-          <div class="w3-row">
-            <div class="w3-col" style="width: 56px;">
-              <button id="btn-buscar" type="button" class="btn-buscar" aria-label="Buscar">🔍</button>
-            </div>
-            <div class="w3-col w3-right" style="width: auto; padding-left: 8px;">
-              <button id="btn-descargar" type="button" class="btn-descargar"
-                      title="Descarga en CSV (Excel) los tickets filtrados">Descargar Excel</button>
-            </div>
-            <div class="w3-rest">
-              <input id="buscador" class="buscador" type="search"
-                     placeholder="buscar por patente o chofer" autocomplete="off">
-            </div>
-          </div>
-        </div>
-
-        <div class="w3-col m4 s12 w3-right-align w3-padding">
+        <div class="w3-col m6 s12 w3-right-align w3-padding">
           <a href="cliente_facturas.html" class="btn-facturas">Facturas</a>
           <button id="btn-clave" type="button" class="btn-salir">cambiar contraseña</button>
           <button id="btn-salir" type="button" class="btn-salir">cerrar sesión</button>
@@ -202,49 +195,108 @@
       </div>
     </header>
 
-    <!-- Filtros combinables (AND): afectan "Todos los tickets", el total neto filtrado y la descarga -->
-    <section class="barra-filtros" aria-label="Filtros">
-      <div id="filtro-empresa-caja" class="filtro" style="display: none;">
-        <label for="filtro-empresa">Empresa</label>
-        <select id="filtro-empresa">
-          <option value="">Todas las empresas</option>
-        </select>
+    <!-- Tarjetas de estadísticas -->
+    <section class="w3-content w3-row-padding w3-margin-top w3-margin-bottom" style="max-width: 1140px;">
+
+      <div class="w3-third w3-margin-bottom">
+        <div class="tarjeta tarjeta-azul">
+          <div class="icono-circulo w3-white">🚚</div>
+          <span class="w3-small">Total de pesadas</span>
+          <p class="numero" id="stat-total">—</p>
+          <span id="stat-variacion" class="w3-tiny"></span>
+        </div>
       </div>
-      <div class="filtro">
-        <label for="filtro-producto">Producto</label>
-        <select id="filtro-producto">
-          <option value="">Todos los productos</option>
-        </select>
+
+      <div class="w3-third w3-margin-bottom">
+        <div class="tarjeta tarjeta-gris">
+          <div class="icono-circulo w3-black">⏳</div>
+          <span class="w3-small w3-text-grey">Pesadas abiertas</span>
+          <p class="numero" id="stat-abiertas">—</p>
+        </div>
       </div>
-      <div class="filtro">
-        <label for="filtro-desde">Desde</label>
-        <input id="filtro-desde" type="date">
+
+      <div class="w3-third w3-margin-bottom">
+        <div class="tarjeta tarjeta-azul">
+          <span class="w3-small">Peso neto promedio del mes</span>
+          <p class="numero" id="stat-neto-promedio">—</p>
+        </div>
       </div>
-      <div class="filtro">
-        <label for="filtro-hasta">Hasta</label>
-        <input id="filtro-hasta" type="date">
-      </div>
-      <button id="btn-limpiar-filtros" type="button" class="btn-limpiar">Limpiar filtros</button>
-      <span id="aviso-exportar" class="w3-text-red w3-small" role="status" style="display: none;"></span>
+
     </section>
 
     <h1 class="w3-xxxlarge"><b>Tickets</b></h1>
 
     <!-- Tablas (ocupan todo el ancho) -->
-    <div class="w3-row-padding">
+    <div class="w3-container">
 
-      <section class="w3-col m7 w3-margin-bottom">
+      <section class="w3-margin-bottom">
+        <h2 class="w3-xlarge"><b>Tickets del mes</b></h2>
+        <div class="panel-tabla">
+          <table class="w3-table w3-hoverable">
+            <thead>
+              <tr>
+                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-mes" style="display: none;">Empresa</th><th>Patente</th><th>Producto</th><th>Neto</th><th>Estado</th><th>Solicitudes</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-mes">
+              <tr><td colspan="7" class="w3-center">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="w3-margin-bottom">
         <h2 class="w3-xlarge"><b>Todos los tickets</b></h2>
+        <div class="w3-row caja-buscador">
+          <div class="w3-col" style="width: 56px;">
+            <button id="btn-buscar" type="button" class="btn-buscar" aria-label="Buscar">🔍</button>
+          </div>
+          <div class="w3-col w3-right" style="width: auto; padding-left: 8px;">
+            <button id="btn-descargar" type="button" class="btn-descargar"
+                    title="Descarga en CSV (Excel) los tickets filtrados">Descargar Excel</button>
+          </div>
+          <div class="w3-rest">
+            <input id="buscador" class="buscador" type="search"
+                   placeholder="buscar por patente o chofer" autocomplete="off">
+          </div>
+        </div>
+        <!-- Filtros combinables (AND): afectan "Todos los tickets", el total neto filtrado y la descarga -->
+        <section class="barra-filtros" aria-label="Filtros">
+          <div id="filtro-empresa-caja" class="filtro" style="display: none;">
+            <label for="filtro-empresa">Empresa</label>
+            <select id="filtro-empresa">
+              <option value="">Todas las empresas</option>
+            </select>
+          </div>
+          <div class="filtro">
+            <label for="filtro-producto">Producto</label>
+            <select id="filtro-producto">
+              <option value="">Todos los productos</option>
+            </select>
+          </div>
+          <div class="filtro">
+            <label for="filtro-desde">Desde</label>
+            <input id="filtro-desde" type="date">
+          </div>
+          <div class="filtro">
+            <label for="filtro-hasta">Hasta</label>
+            <input id="filtro-hasta" type="date">
+          </div>
+          <button id="btn-limpiar-filtros" type="button" class="btn-limpiar">Limpiar filtros</button>
+          <span id="aviso-exportar" class="w3-text-red w3-small" role="status" style="display: none;"></span>
+        </section>
+        <p class="neto-filtrado">Total neto filtrado: <b id="stat-neto-filtrado">—</b>
+          <span id="stat-cerradas-filtradas" class="w3-small w3-text-grey"></span></p>
         <div class="panel-tabla">
           <table class="w3-table w3-hoverable">
             <thead>
               <tr>
                 <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-todos" style="display: none;">Empresa</th><th>Chofer</th><th>Patente</th><th>Producto</th>
-                <th>Tara</th><th>Bruto</th><th>Neto</th><th>Estado</th>
+                <th>Tara</th><th>Bruto</th><th>Neto</th><th>Estado</th><th>Solicitudes</th>
               </tr>
             </thead>
             <tbody id="tabla-todos">
-              <tr><td colspan="9" class="w3-center">Cargando...</td></tr>
+              <tr><td colspan="10" class="w3-center">Cargando...</td></tr>
             </tbody>
           </table>
           <div id="paginador" class="w3-center w3-small" style="display: none; margin-top: 8px;">
@@ -255,67 +307,39 @@
         </div>
       </section>
 
-      <section class="w3-col m5 w3-margin-bottom">
-        <h2 class="w3-xlarge"><b>Tickets del mes</b></h2>
-        <div class="panel-tabla">
-          <table class="w3-table w3-hoverable">
-            <thead>
-              <tr>
-                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-mes" style="display: none;">Empresa</th><th>Patente</th><th>Producto</th><th>Neto</th><th>Estado</th>
-              </tr>
-            </thead>
-            <tbody id="tabla-mes">
-              <tr><td colspan="6" class="w3-center">Cargando...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
     </div>
 
-    <!-- Tarjetas de estadísticas -->
-    <section class="w3-content w3-row-padding w3-margin-top w3-margin-bottom" style="max-width: 1140px;">
-
-      <div class="w3-quarter w3-margin-bottom">
-        <div class="tarjeta tarjeta-azul">
-          <div class="icono-circulo w3-white">🚚</div>
-          <span class="w3-small">Total de pesadas</span>
-          <p class="numero" id="stat-total">—</p>
-          <span id="stat-variacion" class="w3-tiny"></span>
-        </div>
-      </div>
-
-      <div class="w3-quarter w3-margin-bottom">
-        <div class="tarjeta tarjeta-gris">
-          <div class="icono-circulo w3-black">⏳</div>
-          <span class="w3-small w3-text-grey">Pesadas abiertas</span>
-          <p class="numero" id="stat-abiertas">—</p>
-        </div>
-      </div>
-
-      <div class="w3-quarter w3-margin-bottom">
-        <div class="tarjeta tarjeta-gris">
-          <div class="icono-circulo w3-black">⚖️</div>
-          <span class="w3-small w3-text-grey">Total neto filtrado</span>
-          <p class="numero" id="stat-neto-filtrado">—</p>
-          <span id="stat-cerradas-filtradas" class="w3-tiny w3-text-grey"></span>
-        </div>
-      </div>
-
-      <div class="w3-quarter w3-margin-bottom">
-        <div class="tarjeta tarjeta-azul">
-          <span class="w3-small">Peso neto promedio del mes</span>
-          <p class="numero" id="stat-neto-promedio">—</p>
-        </div>
-      </div>
-
-    </section>
   </main>
+
+  <!-- Pedir el cambio de empresa de una pesada, hacer una consulta o ver las que ya se mandaron -->
+  <div id="modal-solicitud" class="w3-modal" role="dialog" aria-modal="true" aria-labelledby="solicitud-titulo">
+    <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 460px;">
+      <header class="w3-container tarjeta-azul"><h3 id="solicitud-titulo"></h3></header>
+      <form id="form-solicitud" class="w3-container w3-padding-16">
+        <p id="solicitud-pesada" class="w3-small w3-text-grey"></p>
+        <div id="solicitud-previas"></div>
+        <p id="solicitud-empresa-caja">
+          <label for="solicitud-empresa">Empresa correcta</label>
+          <select id="solicitud-empresa" class="w3-input w3-border w3-round"></select>
+        </p>
+        <p id="solicitud-mensaje-caja">
+          <label for="solicitud-mensaje" id="solicitud-mensaje-label"></label>
+          <textarea id="solicitud-mensaje" class="w3-input w3-border w3-round" rows="3" maxlength="500"></textarea>
+        </p>
+        <p id="solicitud-error" class="w3-text-red w3-small" role="alert" style="display: none;"></p>
+        <p class="w3-right-align">
+          <button type="button" id="solicitud-cancelar" class="w3-button w3-round w3-light-grey">Cerrar</button>
+          <button type="submit" id="solicitud-enviar" class="w3-button w3-round estado-cerrado">Enviar</button>
+        </p>
+      </form>
+    </div>
+  </div>
 
   <button id="btn-tema" type="button" class="boton-tema" aria-label="Cambiar entre tema claro y oscuro">🌙 Modo oscuro</button>
 
   <script src="../js/auth.js"></script>
   <script src="../js/exportar.js"></script>
+  <script src="../js/cliente-solicitudes.js"></script>
   <script src="../js/cliente.js"></script>
 </body>
 </html>
