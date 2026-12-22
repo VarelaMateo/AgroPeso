@@ -118,6 +118,8 @@
               title="Descarga en CSV (Excel) los tickets que se ven en la tabla">
         Exportar Excel
       </button>
+      <button id="btn-pendientes" type="button" class="w3-button w3-light-grey w3-round-xxlarge"
+              title="Cambios de empresa y consultas de los clientes">Pendientes</button>
       <a id="btn-estadisticas" href="estadisticas.html" class="w3-button w3-teal w3-round-xxlarge"
          title="Volumen, rankings y facturación del año">Estadísticas</a>
       <a id="btn-facturas" href="facturas.html" class="w3-button w3-blue w3-round-xxlarge"
@@ -439,6 +441,22 @@
     </div>
   </div>
 
+  <!-- Pedidos de cambio de empresa y consultas de los clientes -->
+  <div id="modal-solicitudes" class="w3-modal">
+    <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 560px;">
+      <header class="w3-container w3-green">
+        <h3>Pendientes de clientes</h3>
+      </header>
+      <div class="w3-container w3-padding-16">
+        <div id="lista-solicitudes" style="max-height: 60vh; overflow: auto;"></div>
+        <p class="w3-right">
+          <button type="button" id="solicitudes-cerrar" class="w3-button w3-round w3-light-grey">Cerrar</button>
+        </p>
+        <div class="w3-clear"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal para editar un ticket (abierto o cerrado) -->
   <div id="modal-editar-ticket" class="w3-modal">
     <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 460px;">
@@ -446,6 +464,7 @@
         <h3 id="editar-titulo">Editar ticket</h3>
       </header>
       <form id="form-editar" class="w3-container w3-padding-16" novalidate>
+        <div id="editar-solicitudes"></div> <!-- lo que el cliente pidió o preguntó por esta pesada -->
         <p>
           <label for="editar-fecha" class="w3-text-grey">Fecha</label>
           <input id="editar-fecha" type="date" class="w3-input w3-border w3-round">
@@ -506,6 +525,7 @@
   <script src="../js/exportar.js"></script>
   <script src="../js/admin-comun.js"></script>
   <script src="../js/admin-tickets.js"></script>
+  <script src="../js/admin-solicitudes.js"></script>
   <script src="../js/admin-catalogos.js"></script>
   <script src="../js/admin-clientes.js"></script>
   <script src="../js/admin-empleados.js"></script>

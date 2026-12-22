@@ -129,6 +129,11 @@ function crearBotonAccion(texto, color, alHacerClic) {
 function crearCeldaAcciones(ticket) {
     const celda = document.createElement("td");
     celda.style.whiteSpace = "nowrap";
+    const pendientes = pendientesDelTicket(ticket.id);
+    if (pendientes.length > 0) {
+        const texto = pendientes.some((s) => s.tipo === "cambio_empresa") ? "Pide cambio" : "Consulta";
+        celda.appendChild(crearBotonAccion(texto, "w3-orange", () => abrirSolicitudes(ticket.id)));
+    }
     if (ticket.estado === "abierto") {
         celda.appendChild(crearBotonAccion("Cerrar", "w3-green", () => cerrarTicket(ticket.id, numeroDeTicket(ticket))));
     }
@@ -237,5 +242,6 @@ document.addEventListener("keydown", (event) => {
     else if (modalCliente.style.display === "block") cerrarModalCliente();
     else if (modalEmpleado.style.display === "block") cerrarModalEmpleado();
     else if (modalEditar.style.display === "block") cerrarModalEditar();
+    else if (modalSolicitudes.style.display === "block") cerrarSolicitudes();
     else if (modalLista.style.display === "block") cerrarLista();
 });
