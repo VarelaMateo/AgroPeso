@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
@@ -18,7 +18,7 @@ class User:
     username: str
     password_hash: str
     rol: Rol
-    supplier_id: Optional[int] = None
+    supplier_ids: list[int] = field(default_factory=list)  # empresas que ve un cliente; vacía en admin y empleado
     id: Optional[int] = None
     activo: bool = True  # baja lógica: False no puede entrar
 
@@ -30,17 +30,24 @@ class UserDB(Base):
     username = Column(String(50), unique= True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     rol = Column(String(10), nullable= False)
-    supplier_id = Column(Integer, ForeignKey("suppliers.id"), nullable= True)
     activo = Column(Boolean, nullable=False, default=True, server_default="1")
 
-    supplier = relationship("Supplier")
+    empresas = relationship("UserSupplierDB", cascade="all, delete-orphan", lazy="selectin",
+                            order_by="UserSupplierDB.supplier_id")
+
+
+class UserSupplierDB(Base):
+    """Una empresa (proveedor) que un cliente puede ver."""
+    __tablename__ = "user_suppliers"
+
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    supplier_id = Column(Integer, ForeignKey("suppliers.id"), primary_key=True)
 
 @dataclass
 class UsuarioActual:
     username: str
     rol: Rol
-    supplier_id: Optional[int] = None
-    
+    supplier_ids: list[int] = field(default_factory=list)
 
 class IntentoLoginDB(Base):
     """Un intento fallido de login o de cambio de contraseña, por IP + usuario."""

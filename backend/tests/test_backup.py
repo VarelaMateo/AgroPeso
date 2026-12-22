@@ -12,7 +12,7 @@ from utils.hora_local import hoy
 client = TestClient(app)  # sin "with": no arranca la tarea de respaldo automático
 
 ADMIN = UsuarioActual(username="admin_test", rol=Rol.ADMIN)
-CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)
+CLIENTE = UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1])
 
 
 class RepositorioFalso:
@@ -23,6 +23,7 @@ class RepositorioFalso:
                            "fecha_alta": date(2026, 11, 1)}],
             "products": [],
             "users": [],
+            "user_suppliers": [],
             "facturas": [],
             "tickets": [{"id": 7, "fecha": date(2026, 11, 20), "chofer": "Ivan", "transporte": "Equipo",
                          "patente": None, "supplier_id": 1, "product_id": None, "peso_tara": 15160,

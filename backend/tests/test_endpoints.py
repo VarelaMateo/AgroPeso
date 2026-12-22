@@ -12,7 +12,7 @@ from utils.hora_local import hoy
 client = TestClient(app)
 
 TICKET = {"chofer": "Ivan Derio", "peso_tara": 15160, "supplier_id": 1}
-CLIENTE = {"username": "cliente_api_test", "password": "clave123", "supplier_id": 1}
+CLIENTE = {"username": "cliente_api_test", "password": "clave123", "supplier_ids": [1]}
 
 
 ADMIN_SIN_BD = UsuarioActual(username="admin_test", rol=Rol.ADMIN)
@@ -42,17 +42,17 @@ def test_token_invalido_responde_401():
 
 
 def test_cliente_no_puede_crear_ticket():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.post("/tickets/", json=TICKET).status_code == 403
 
 
 def test_cliente_no_puede_cerrar_ticket():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.patch("/tickets/1/cerrar", json={"peso_bruto": 48260}).status_code == 403
 
 
 def test_cliente_no_puede_editar_ticket():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.put("/tickets/1", json=TICKET).status_code == 403
 
 
@@ -62,15 +62,15 @@ def test_editar_ticket_no_acepta_campos_extra():
 
 
 def test_cliente_no_puede_crear_proveedor():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.post("/suppliers/", json={"name": "Berg"}).status_code == 403
 
 
 def test_cliente_no_puede_crear_usuarios():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.post("/users/", json=CLIENTE).status_code == 403
     assert client.put("/users/", json=CLIENTE).status_code == 403
-    assert client.delete("/users/berg?supplier_id=1").status_code == 403
+    assert client.delete("/users/berg").status_code == 403
 
 
 def test_alta_de_cliente_no_acepta_rol():
@@ -79,7 +79,7 @@ def test_alta_de_cliente_no_acepta_rol():
 
 
 def test_cliente_no_puede_crear_producto():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.post("/products/", json={"name": "Soja"}).status_code == 403
 
 
@@ -150,7 +150,7 @@ def test_admin_crea_y_lista_productos(session):
 
 
 def test_cliente_puede_listar_productos(session, producto):
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     usar_sesion(session)
     r = client.get("/products/")
     assert r.status_code == 200
@@ -186,11 +186,11 @@ def test_ticket_con_producto_existente_responde_201(session, proveedor, producto
 def test_admin_crea_cliente_y_el_cliente_puede_loguearse(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    r = client.post("/users/", json={**CLIENTE, "supplier_id": proveedor.id})
+    r = client.post("/users/", json={**CLIENTE, "supplier_ids": [proveedor.id]})
     assert r.status_code == 201
     cuerpo = r.json()
     assert cuerpo["rol"] == "cliente"
-    assert cuerpo["supplier_id"] == proveedor.id
+    assert cuerpo["supplier_ids"] == [proveedor.id]
     assert "password" not in cuerpo and "password_hash" not in cuerpo
 
     login = client.post("/auth/login", data={"username": CLIENTE["username"], "password": CLIENTE["password"]})
@@ -200,7 +200,7 @@ def test_admin_crea_cliente_y_el_cliente_puede_loguearse(session, proveedor):
 def test_usuario_duplicado_responde_409(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    datos = {**CLIENTE, "supplier_id": proveedor.id}
+    datos = {**CLIENTE, "supplier_ids": [proveedor.id]}
     assert client.post("/users/", json=datos).status_code == 201
     r = client.post("/users/", json={**datos, "username": CLIENTE["username"].upper()})
     assert r.status_code == 409
@@ -209,7 +209,7 @@ def test_usuario_duplicado_responde_409(session, proveedor):
 def test_cliente_con_proveedor_inexistente_responde_400(session):
     como(ADMIN)
     usar_sesion(session)
-    r = client.post("/users/", json={**CLIENTE, "supplier_id": 999999})
+    r = client.post("/users/", json={**CLIENTE, "supplier_ids": [999999]})
     assert r.status_code == 400
     assert "proveedor" in r.json()["detail"]
 
@@ -217,7 +217,7 @@ def test_cliente_con_proveedor_inexistente_responde_400(session):
 def test_admin_modifica_clave_de_cliente_existente(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    datos = {**CLIENTE, "supplier_id": proveedor.id}
+    datos = {**CLIENTE, "supplier_ids": [proveedor.id]}
     assert client.post("/users/", json=datos).status_code == 201
     r = client.put("/users/", json={**datos, "password": "otraclave9"})
     assert r.status_code == 200
@@ -231,18 +231,16 @@ def test_admin_modifica_clave_de_cliente_existente(session, proveedor):
 def test_modificar_cliente_inexistente_responde_404(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    r = client.put("/users/", json={**CLIENTE, "username": "no_existe_test", "supplier_id": proveedor.id})
+    r = client.put("/users/", json={**CLIENTE, "username": "no_existe_test", "supplier_ids": [proveedor.id]})
     assert r.status_code == 404
 
 
 def test_admin_desactiva_cliente_y_queda_en_la_base(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    assert client.post("/users/", json={**CLIENTE, "supplier_id": proveedor.id}).status_code == 201
+    assert client.post("/users/", json={**CLIENTE, "supplier_ids": [proveedor.id]}).status_code == 201
 
-    otro_proveedor = client.delete(f"/users/{CLIENTE['username']}?supplier_id=999999")
-    assert otro_proveedor.status_code == 400
-    r = client.delete(f"/users/{CLIENTE['username']}?supplier_id={proveedor.id}")
+    r = client.delete(f"/users/{CLIENTE['username']}")
     assert r.status_code == 204
 
     desactivado = UserRepository(session).get_user_by_username(CLIENTE["username"])
@@ -252,10 +250,10 @@ def test_admin_desactiva_cliente_y_queda_en_la_base(session, proveedor):
 def test_cliente_desactivado_no_entra_y_modificar_lo_reactiva(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    datos = {**CLIENTE, "supplier_id": proveedor.id}
+    datos = {**CLIENTE, "supplier_ids": [proveedor.id]}
     credenciales = {"username": CLIENTE["username"], "password": CLIENTE["password"]}
     assert client.post("/users/", json=datos).status_code == 201
-    assert client.delete(f"/users/{CLIENTE['username']}?supplier_id={proveedor.id}").status_code == 204
+    assert client.delete(f"/users/{CLIENTE['username']}").status_code == 204
 
     assert client.post("/auth/login", data=credenciales).status_code == 401
     assert client.put("/users/", json=datos).status_code == 200
@@ -265,7 +263,7 @@ def test_cliente_desactivado_no_entra_y_modificar_lo_reactiva(session, proveedor
 def test_desactivar_cliente_inexistente_responde_404(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    assert client.delete(f"/users/no_existe_test?supplier_id={proveedor.id}").status_code == 404
+    assert client.delete(f"/users/no_existe_test").status_code == 404
 
 
 # --- Edición de tickets (base real, se deshace con rollback) ---
@@ -345,7 +343,7 @@ def test_editar_deja_registro_de_cambios_con_usuario_y_valores_anteriores(sessio
 
 
 def test_cambios_de_ticket_solo_admin_y_404(session):
-    como(UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.get("/tickets/1/cambios").status_code == 403
     como(ADMIN)
     usar_sesion(session)
@@ -447,7 +445,7 @@ def test_nombre_empresa_es_publico(monkeypatch):
 def test_dar_de_baja_corta_la_sesion_abierta(session, proveedor):
     como(ADMIN)
     usar_sesion(session)
-    assert client.post("/users/", json={**CLIENTE, "supplier_id": proveedor.id}).status_code == 201
+    assert client.post("/users/", json={**CLIENTE, "supplier_ids": [proveedor.id]}).status_code == 201
     token = client.post("/auth/login", data={"username": CLIENTE["username"],
                                              "password": CLIENTE["password"]}).json()["access_token"]
     del app.dependency_overrides[get_current_user]  # desde acá vale el token real
@@ -462,7 +460,7 @@ def test_dar_de_baja_corta_la_sesion_abierta(session, proveedor):
 
 
 def test_cliente_no_puede_listar_usuarios_ni_editar_proveedores_o_productos():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.get("/users/").status_code == 403
     assert client.put("/suppliers/1", json={"name": "x"}).status_code == 403
     assert client.patch("/suppliers/1/contacto", json={"telefono": "341"}).status_code == 403
@@ -480,10 +478,13 @@ def test_cliente_solo_ve_el_resumen_y_la_pagina_de_su_proveedor(session, proveed
     otro_proveedor = client.post("/suppliers/", json={"name": "Otro proveedor test"}).json()
     assert client.post("/tickets/", json={**TICKET, "supplier_id": otro_proveedor["id"], "fecha": "2020-02-10"}).status_code == 201
 
-    como(UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_id=proveedor.id))
-    filtros = f"desde=2020-02-01&hasta=2020-02-28&supplier_id={otro_proveedor['id']}"  # pide otro: se ignora
+    como(UsuarioActual(username="cliente_test", rol=Rol.CLIENTE, supplier_ids=[proveedor.id]))
+    filtros = "desde=2020-02-01&hasta=2020-02-28"
     assert [t["id"] for t in client.get(f"/tickets/?{filtros}&limit=10").json()] == [propio["id"]]
     assert client.get(f"/tickets/resumen?{filtros}").json() == {"cantidad": 1, "cerrados": 0, "abiertos": 1, "neto_cerrado": 0}
+    ajeno = f"{filtros}&supplier_id={otro_proveedor['id']}"  # pide una empresa que no es suya: no encuentra nada
+    assert client.get(f"/tickets/?{ajeno}").json() == []
+    assert client.get(f"/tickets/resumen?{ajeno}").json()["cantidad"] == 0
 
 
 def test_limit_fuera_de_rango_responde_422():
@@ -498,7 +499,7 @@ def test_cambiar_password_sin_token_responde_401():
 
 
 def test_cambiar_password_valida_el_cuerpo():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.put("/auth/password", json={"actual": "a", "nueva": "corta"}).status_code == 422
     assert client.put("/auth/password", json={"actual": "a", "nueva": "clave_nueva", "x": 1}).status_code == 422
 
@@ -519,7 +520,7 @@ def test_editar_ticket_facturado_responde_409_y_no_cambia_nada(session, proveedo
 # --- Anulación de tickets ---
 
 def test_cliente_no_puede_anular_ticket():
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert client.patch("/tickets/1/anular", json={"motivo": "error"}).status_code == 403
 
 
@@ -567,7 +568,7 @@ def test_cliente_ve_el_motivo_pero_no_quien_anulo(session, proveedor):
     ticket = crear_ticket_api(proveedor, peso_bruto=48260, fecha="2020-03-10")
     client.patch(f"/tickets/{ticket['id']}/anular", json={"motivo": "Pesada duplicada"})
 
-    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=proveedor.id))
+    como(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[proveedor.id]))
     for visto in (client.get(f"/tickets/{ticket['id']}").json(), client.get("/tickets/").json()[0]):
         assert (visto["motivo_anulacion"], visto["anulado_por"]) == ("Pesada duplicada", None)
 
@@ -589,7 +590,7 @@ def test_exigir_operador_deja_pasar_a_admin_y_empleado(rol):
 
 def test_exigir_operador_rechaza_al_cliente():
     with pytest.raises(HTTPException) as e:
-        exigir_operador(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1))
+        exigir_operador(UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1]))
     assert e.value.status_code == 403
 
 
@@ -637,7 +638,7 @@ def test_admin_crea_lista_modifica_da_de_baja_y_reactiva_empleado(session, prove
 
     r = client.post("/users/empleados", json=EMPLEADO_NUEVO)
     assert r.status_code == 201
-    assert r.json()["rol"] == "empleado" and r.json()["supplier_id"] is None
+    assert r.json()["rol"] == "empleado" and r.json()["supplier_ids"] == []
     assert client.post("/users/empleados", json=EMPLEADO_NUEVO).status_code == 409
     assert EMPLEADO_NUEVO["username"] in [u["username"] for u in client.get("/users/empleados").json()]
     assert EMPLEADO_NUEVO["username"] not in [u["username"] for u in client.get("/users/").json()]
@@ -656,13 +657,13 @@ def test_empleados_inexistentes_o_de_otro_rol(session, proveedor):
     usar_sesion(session)
     assert client.delete("/users/empleados/no_existe_test").status_code == 404
     assert client.put("/users/empleados", json={**EMPLEADO_NUEVO, "username": "no_existe_test"}).status_code == 404
-    assert client.post("/users/", json={**CLIENTE, "supplier_id": proveedor.id}).status_code == 201
+    assert client.post("/users/", json={**CLIENTE, "supplier_ids": [proveedor.id]}).status_code == 201
     assert client.delete(f"/users/empleados/{CLIENTE['username']}").status_code == 400
     assert client.post("/users/empleados", json={**EMPLEADO_NUEVO, "supplier_id": proveedor.id}).status_code == 422
 
 
 def test_solo_el_admin_maneja_empleados():
-    for usuario in (EMPLEADO, UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_id=1)):
+    for usuario in (EMPLEADO, UsuarioActual(username="c", rol=Rol.CLIENTE, supplier_ids=[1])):
         como(usuario)
         assert client.get("/users/empleados").status_code == 403
         assert client.post("/users/empleados", json=EMPLEADO_NUEVO).status_code == 403

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from models.user_model import Rol, User
 from repository.supplier_repository import SupplierRepository
 from repository.user_repository import UserRepository
@@ -13,32 +15,38 @@ class UserService:
     def listar_clientes(self) -> list[User]:
         return self.repository.get_clients()
 
-    def crear_cliente(self, username: str, password: str, supplier_id: int) -> User:
+    def _validar_empresas(self, supplier_ids: list[int]) -> None:
+        if not supplier_ids:
+            raise ReglaNegocioError("El cliente tiene que tener al menos una empresa")
+        for supplier_id in supplier_ids:
+            if self.supplier_repository.get_supplier_by_id(supplier_id) is None:
+                raise ReglaNegocioError(f"No existe el proveedor con id {supplier_id}")
+
+    def crear_cliente(self, username: str, password: str, supplier_ids: list[int]) -> User:
         if self.repository.get_user_by_username(username) is not None:
             raise UsuarioDuplicadoError(f"Ya existe el usuario '{username}'")
-        if self.supplier_repository.get_supplier_by_id(supplier_id) is None:
-            raise ReglaNegocioError(f"No existe el proveedor con id {supplier_id}")
+        self._validar_empresas(supplier_ids)
 
         cliente = User(
             username = username,
             password_hash = get_password_hash(password),  # nunca se guarda el texto plano
             rol = Rol.CLIENTE,
-            supplier_id = supplier_id,
+            supplier_ids = supplier_ids,
         )
         return self.repository.create_user(cliente)
 
-    def modificar_cliente(self, username: str, password: str, supplier_id: int) -> User:
-        """Cambia la contraseña y el proveedor de un cliente que ya existe. Si estaba dado de baja, lo reactiva."""
+    def modificar_cliente(self, username: str, supplier_ids: list[int], password: Optional[str] = None) -> User:
+        """Reemplaza las empresas de un cliente y, si viene, su contraseña. Si estaba dado de baja, lo reactiva."""
         cliente = self.repository.get_user_by_username(username)
         if cliente is None:
             raise UsuarioNoEncontradoError(f"No existe el usuario '{username}'")
         if cliente.rol != Rol.CLIENTE:
             raise ReglaNegocioError("Solo se pueden modificar usuarios con rol 'cliente'")
-        if self.supplier_repository.get_supplier_by_id(supplier_id) is None:
-            raise ReglaNegocioError(f"No existe el proveedor con id {supplier_id}")
+        self._validar_empresas(supplier_ids)
 
-        cliente.password_hash = get_password_hash(password)
-        cliente.supplier_id = supplier_id
+        if password is not None:
+            cliente.password_hash = get_password_hash(password)
+        cliente.supplier_ids = supplier_ids
         cliente.activo = True
         return self.repository.update_user(cliente)
 
@@ -85,15 +93,13 @@ class UserService:
         self.repository.update_user(user)
         return True
 
-    def desactivar_cliente(self, username: str, supplier_id: int) -> None:
+    def desactivar_cliente(self, username: str) -> None:
         """Baja lógica: el cliente deja de poder entrar. No se borra nada de la base."""
         cliente = self.repository.get_user_by_username(username)
         if cliente is None:
             raise UsuarioNoEncontradoError(f"No existe el usuario '{username}'")
         if cliente.rol != Rol.CLIENTE:
             raise ReglaNegocioError("Solo se pueden eliminar usuarios con rol 'cliente'")
-        if cliente.supplier_id != supplier_id:
-            raise ReglaNegocioError(f"El usuario '{username}' no pertenece a ese proveedor")
 
         cliente.activo = False
         self.repository.update_user(cliente)

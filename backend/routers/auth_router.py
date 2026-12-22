@@ -76,8 +76,7 @@ def login(request: Request, response: Response, form: OAuth2PasswordRequestForm 
 
     token = create_access_token(
         {"username": user.username,
-         "rol": user.rol.value,
-         "supplier_id": user.supplier_id}
+         "rol": user.rol.value}
     )
 
     # Las pantallas usan la cookie: HttpOnly para que un script inyectado (XSS) no pueda leer el token.

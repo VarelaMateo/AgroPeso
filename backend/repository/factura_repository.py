@@ -23,6 +23,9 @@ class FacturaRepository:
     def get_all_facturas(self, supplier_id: Optional[int] = None) -> list[Factura]:
         return self._consultar(FacturaDB.supplier_id == supplier_id) if supplier_id is not None else self._consultar()
 
+    def get_facturas_de_empresas(self, supplier_ids: list[int]) -> list[Factura]:
+        return self._consultar(FacturaDB.supplier_id.in_(supplier_ids)) if supplier_ids else []
+
     def fechas_de_pesadas(self, supplier_id: int, ticket_ids: list[int]) -> dict[int, date]:
         """{id: fecha} de las pesadas pedidas que existen y son del proveedor."""
         filas = self.session.execute(

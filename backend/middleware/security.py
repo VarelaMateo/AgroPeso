@@ -29,7 +29,7 @@ def  get_current_user(request: Request, token: str | None = Depends(oauth2_schem
     user = UserRepository(db).get_user_by_username(username)
     if user is None or not user.activo:
         raise no_autorizado
-    return UsuarioActual(username = user.username, rol = user.rol, supplier_id = user.supplier_id)
+    return UsuarioActual(username = user.username, rol = user.rol, supplier_ids = user.supplier_ids)
 
 def exigir_admin(user: UsuarioActual) -> None:
     if user.rol != Rol.ADMIN:

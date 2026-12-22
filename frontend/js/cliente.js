@@ -25,6 +25,7 @@ const statAbiertas = document.getElementById("stat-abiertas");
 const statNetoPromedio = document.getElementById("stat-neto-promedio");
 const statNetoFiltrado = document.getElementById("stat-neto-filtrado");
 const statCerradasFiltradas = document.getElementById("stat-cerradas-filtradas");
+const filtroEmpresa = document.getElementById("filtro-empresa");
 const filtroProducto = document.getElementById("filtro-producto");
 const filtroDesde = document.getElementById("filtro-desde");
 const filtroHasta = document.getElementById("filtro-hasta");
@@ -45,10 +46,11 @@ let productosPorId = {};
 let ticketsFiltrados = []; // la página que muestra "Todos los tickets"
 let pagina = 0;
 let ultimoPedido = 0;      // si cambian los filtros rápido, se descartan las respuestas viejas
-let nombreDelProveedor = "";
+let empresasPorId = {};      // las que el backend le deja ver a este cliente
+let variasEmpresas = false;  // con una sola, la columna y el filtro de empresa no se muestran
 
-const COLUMNAS_TODOS = 9;
-const COLUMNAS_MES = 6;
+let COLUMNAS_TODOS = 9;
+let COLUMNAS_MES = 6;
 
 // ---------- Utilidades ----------
 
@@ -132,18 +134,30 @@ function actualizarReloj() {
     });
 }
 
-async function cargarNombreProveedor() {
+function nombreEmpresa(supplierId) {
+    return empresasPorId[supplierId] ?? `Proveedor #${supplierId}`;
+}
+
+async function cargarEmpresas() {
     try {
         const respuesta = await fetchConToken(API_PROVEEDORES);
         if (!respuesta.ok) throw new Error(`GET /suppliers/ respondió ${respuesta.status}`);
         const proveedores = await respuesta.json();
-        const mio = proveedores.find((p) => Number(p.id) === Number(sesion.supplier_id));
-        if (!mio) throw new Error(`El proveedor ${sesion.supplier_id} no vino en la lista: ${JSON.stringify(proveedores)}`);
-        nombreProveedor.textContent = mio.name;
-        nombreDelProveedor = mio.name;
+        empresasPorId = Object.fromEntries(proveedores.map((p) => [p.id, p.name]));
+        nombreProveedor.textContent = proveedores.length === 1 ? proveedores[0].name : `${proveedores.length} empresas`;
+        nombreProveedor.title = proveedores.map((p) => p.name).join(", ");
+
+        variasEmpresas = proveedores.length > 1;
+        if (!variasEmpresas) return;
+        actualizarSelectFiltro(filtroEmpresa, "Todas las empresas", empresasPorId);
+        COLUMNAS_TODOS = 10;
+        COLUMNAS_MES = 7;
+        for (const id of ["filtro-empresa-caja", "columna-empresa-todos", "columna-empresa-mes"]) {
+            document.getElementById(id).style.display = "";
+        }
     } catch (error) {
-        console.error("Error al cargar el proveedor:", error);
-        nombreProveedor.textContent = `Proveedor #${sesion.supplier_id}`;
+        console.error("Error al cargar las empresas:", error);
+        nombreProveedor.textContent = sesion.username;
     }
 }
 
@@ -175,6 +189,7 @@ function filaTicketCompleta(t) {
         crearCelda(formatoPeso(t.peso_neto)),
         crearCeldaEstado(t.estado)
     );
+    if (variasEmpresas) fila.children[1].after(crearCelda(nombreEmpresa(t.supplier_id)));
     return fila;
 }
 
@@ -188,12 +203,14 @@ function filaTicketMes(t) {
         crearCelda(formatoPeso(t.peso_neto)),
         crearCeldaEstado(t.estado)
     );
+    if (variasEmpresas) fila.children[1].after(crearCelda(nombreEmpresa(t.supplier_id)));
     return fila;
 }
 
 function leerFiltros() {
     return {
         texto: buscador.value.trim(),
+        supplierId: filtroEmpresa.value,
         productId: filtroProducto.value,
         desde: filtroDesde.value,
         hasta: filtroHasta.value,
@@ -211,9 +228,10 @@ function consultaDeLaTabla(f) {
     const dia = /^\d{4}-\d{2}-\d{2}$/.test(f.texto) ? f.texto
         : /^\d{2}\/\d{2}\/\d{4}$/.test(f.texto) ? f.texto.split("/").reverse().join("-") : null;
     if (dia === null) {
-        return consultaDeFiltros({ buscar: f.texto, product_id: f.productId, desde: f.desde, hasta: f.hasta });
+        return consultaDeFiltros({ buscar: f.texto, supplier_id: f.supplierId, product_id: f.productId, desde: f.desde, hasta: f.hasta });
     }
     return consultaDeFiltros({
+        supplier_id: f.supplierId,
         product_id: f.productId,
         desde: f.desde > dia ? f.desde : dia,
         hasta: f.hasta !== "" && f.hasta < dia ? f.hasta : dia,
@@ -256,7 +274,7 @@ async function dibujarTablaTodos() {
     }
 }
 
-// Descarga todos los tickets que coinciden con los filtros, no solo la página visible (el backend ya limita a su proveedor)
+// Descarga todos los tickets que coinciden con los filtros, no solo la página visible (el backend ya limita a sus empresas)
 async function descargarExcel() {
     const f = leerFiltros();
     let tickets = [];
@@ -274,11 +292,12 @@ async function descargarExcel() {
         return;
     }
     const partes = ["MisPesadas"];
+    if (f.supplierId !== "") partes.push(nombreEmpresa(f.supplierId));
     if (f.productId !== "") partes.push(productosPorId[f.productId]);
 
     const contenido = generarCSV(
         tickets,
-        () => nombreDelProveedor || `Proveedor ${sesion.supplier_id}`,
+        (t) => nombreEmpresa(t.supplier_id),
         (t) => nombreProducto(t.product_id),
     );
     descargarCSV(nombreDeArchivo(partes, f.desde, f.hasta, fechaLocalISO()), contenido);
@@ -329,13 +348,14 @@ buscador.addEventListener("input", () => {
     clearTimeout(esperaBuscador);
     esperaBuscador = setTimeout(alCambiarFiltros, 300);
 });
-for (const filtro of [filtroProducto, filtroDesde, filtroHasta]) {
+for (const filtro of [filtroEmpresa, filtroProducto, filtroDesde, filtroHasta]) {
     filtro.addEventListener("change", alCambiarFiltros);
 }
 document.getElementById("paginador-anterior").addEventListener("click", () => { pagina--; dibujarTablaTodos(); });
 document.getElementById("paginador-siguiente").addEventListener("click", () => { pagina++; dibujarTablaTodos(); });
 document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
     buscador.value = "";
+    filtroEmpresa.value = "";
     filtroProducto.value = "";
     filtroDesde.value = "";
     filtroHasta.value = "";
@@ -346,6 +366,5 @@ document.getElementById("btn-descargar").addEventListener("click", descargarExce
 if (accesoPermitido) {
     actualizarReloj();
     setInterval(actualizarReloj, 1000);
-    cargarNombreProveedor();
-    cargarProductos().then(cargarTickets); // los nombres de producto tienen que estar antes de dibujar
+    Promise.all([cargarEmpresas(), cargarProductos()]).then(cargarTickets); // los nombres tienen que estar antes de dibujar
 }
