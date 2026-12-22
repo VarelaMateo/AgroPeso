@@ -29,6 +29,7 @@ class RepositorioFalso:
                          "patente": None, "supplier_id": 1, "product_id": None, "peso_tara": 15160,
                          "peso_bruto": None, "peso_neto": None, "estado": "abierto", "numero_ticket": None}],
             "ticket_cambios": [],
+            "ticket_solicitudes": [],
             "tarifas": [],
             "gastos": [],
         }

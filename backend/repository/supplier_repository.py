@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from models.factura_model import FacturaDB
+from models.solicitud_model import SolicitudDB
 from models.suppliers import Supplier, SupplierEntity
 from models.ticket_model import TicketDB
 from models.user_model import UserSupplierDB
@@ -75,10 +76,10 @@ class SupplierRepository:
         return None if supplier_db is None else self._to_entity(supplier_db)
 
     def supplier_en_uso(self, supplier_id: int) -> bool:
-        """True si algún ticket, factura o cliente apunta al proveedor."""
+        """True si algún ticket, factura, cliente o solicitud apunta al proveedor."""
         return any(
             self.session.scalars(select(tabla.supplier_id).where(tabla.supplier_id == supplier_id).limit(1)).first() is not None
-            for tabla in (TicketDB, FacturaDB, UserSupplierDB)
+            for tabla in (TicketDB, FacturaDB, UserSupplierDB, SolicitudDB)
         )
 
     def delete_supplier(self, supplier_id: int) -> None:
