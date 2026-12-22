@@ -63,7 +63,7 @@ document.getElementById("btn-empleado").addEventListener("click", abrirModalEmpl
 botonBackup.addEventListener("click", descargarBackupManual);
 
 // El empleado maneja tickets y agrega proveedores y productos: se esconde lo que el servidor igual le rechazaría
-const SOLO_ADMIN = ["btn-estadisticas", "btn-facturas", "btn-gastos", "btn-clave", "btn-empleado", "btn-cliente", "btn-backup"];
+const SOLO_ADMIN = ["btn-pendientes", "btn-estadisticas", "btn-facturas", "btn-gastos", "btn-clave", "btn-empleado", "btn-cliente", "btn-backup"];
 
 async function iniciar() {
     if (esEmpleado) for (const id of SOLO_ADMIN) document.getElementById(id).style.display = "none";

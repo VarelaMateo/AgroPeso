@@ -1686,3 +1686,14 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 ### Verificación
 
 - En el navegador con el backend local: pedir un cambio, consulta vacía rechazada, consulta en una pesada facturada, ver lo mandado. Sin errores de consola.
+
+## MejorasVentas-050: resolver las solicitudes desde el panel (admin)
+
+- `admin.html` + `admin-solicitudes.js`: botón **Pendientes (N)** arriba (naranja si hay algo) con todas, aunque la pesada no esté en la tabla. La pesada con algo pendiente se marca en *Acciones*, y al abrir *Editar* se ve quién lo pidió, cuándo y qué escribió.
+- Cambio de empresa: *Aprobar* (avisa si la pesada ya está pagada, porque el pago pasa a la nueva empresa) o *Rechazar* con motivo opcional. Consulta: *Responder*. El empleado no ve nada de esto.
+- La cantidad se actualiza al abrir el panel, al abrir *Pendientes* y después de cada cambio en los tickets; no se refresca sola.
+
+### Verificación
+
+- `pytest`: 343 pasan.
+- En el navegador con el backend local: aprobar desde *Editar*, responder una consulta de una pesada facturada, rechazar, aviso de pesada pagada, panel del empleado sin el botón y la respuesta en la pantalla del cliente, también en modo oscuro. Sin errores de consola.
