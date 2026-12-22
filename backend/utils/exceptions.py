@@ -31,5 +31,9 @@ class FacturaDesactualizadaError(ReglaNegocioError):
     """Las pesadas del período cambiaron desde que se calculó el total (409)."""
     pass
 
+class SolicitudDuplicadaError(Exception):
+    """Ya hay una igual sin resolver, o ya se resolvió (409)."""
+    pass
+
 class TicketDuplicadoError(Exception):
     pass

@@ -11,6 +11,10 @@
 | **PUT** | `/tickets/{ticket_id}` | Edita un ticket abierto o cerrado (solo admin), incluido su `numero_ticket`. Recalcula el neto. Guarda en `ticket_cambios` quién cambió cada campo y qué valor tenía. Número repetido: 409 | `TicketResponse` (200) |
 | **GET** | `/tickets/{ticket_id}/cambios` | Historial de ediciones del ticket (solo admin), del más nuevo al más viejo. Inexistente: 404 | `list[{fecha_hora, usuario, campo, antes, despues}]` (200) |
 | **GET** | `/config` | Nombre de la báscula (`NOMBRE_EMPRESA`, por defecto `AgroPeso`). Público, sin token | `{nombre_empresa}` (200) |
+| **POST** | `/solicitudes/` | Solo cliente. Sobre una pesada suya: `{ticket_id, tipo, supplier_id?, mensaje?}`. `tipo` = `cambio_empresa` (con `supplier_id`, otra de sus empresas) o `consulta` (con `mensaje`, máximo 500). Pesada ajena: 404; anulada, o empresa ajena o la misma: 400; facturada o ya hay una pendiente igual: 409 | `SolicitudResponse` (201) |
+| **GET** | `/solicitudes/mias` | Solo cliente: las que mandó ese usuario, con su estado y respuesta | `list[SolicitudResponse]` (200) |
+| **GET** | `/solicitudes/pendientes` | Solo admin: las que faltan resolver, la más vieja primero, con su pesada | `list[SolicitudAdminResponse]` (200) |
+| **PATCH** | `/solicitudes/{id}` | Solo admin: `{estado, respuesta?}`. `aprobada` cambia la empresa de la pesada (queda en su historial) o `rechazada` para un cambio; `respondida` (con `respuesta`) para una consulta. Ya resuelta o pesada facturada: 409 | `SolicitudAdminResponse` (200) |
 
 ---
 

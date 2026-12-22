@@ -1666,3 +1666,15 @@ Con los gastos cargados (MejorasVentas-044), la facturación del año tiene que 
 ### Verificación
 
 - En el navegador con el backend local: orden, datos y filtros en PC y a 375 px de ancho, sin errores de consola.
+
+## MejorasVentas-048: solicitudes de los clientes (backend)
+
+Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o tiene una duda sobre ella, y no tenía cómo avisarlo desde la app.
+
+- Tabla `ticket_solicitudes` (migración `0012`): pesada, usuario, tipo (`cambio_empresa` o `consulta`), empresa pedida, mensaje, estado, respuesta y quién la resolvió. Entra en el backup. Una empresa nombrada en una solicitud no se puede borrar.
+- API `/solicitudes`: el cliente crea y ve las suyas; solo el admin ve las pendientes y las resuelve (el empleado no).
+- Pedir el cambio no toca la pesada. Al aprobarlo se usa la edición de siempre: mismas reglas e historial de cambios, y se guarda junto con la solicitud (las dos o ninguna). Una pesada facturada o anulada no cambia de empresa; sí admite consultas.
+
+### Verificación
+
+- `pytest`: 343 pasan (17 nuevos en `test_solicitudes.py`: permisos, pesadas y empresas ajenas, repetidas, aprobar, rechazar, responder, facturada después del pedido y backup).
