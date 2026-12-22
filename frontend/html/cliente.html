@@ -111,6 +111,12 @@
       cursor: pointer;
     }
 
+    /* Botones de cada pesada (los arma cliente-solicitudes.js) */
+    .btn-solicitud { padding: 3px 10px; margin: 2px; font-size: 12px; white-space: nowrap; color: inherit; }
+    .btn-solicitud.pendiente { border-color: #ff9800; }
+    .btn-solicitud.resuelta { border-color: var(--azul-claro); }
+    .solicitud-previa { border-left: 3px solid var(--azul-claro); padding: 4px 10px; margin: 8px 0; overflow-wrap: anywhere; }
+
     /* Acceso a Mis Facturas: mismo estilo que Descargar Excel */
     .btn-facturas {
       display: inline-block;
@@ -229,11 +235,11 @@
           <table class="w3-table w3-hoverable">
             <thead>
               <tr>
-                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-mes" style="display: none;">Empresa</th><th>Patente</th><th>Producto</th><th>Neto</th><th>Estado</th>
+                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-mes" style="display: none;">Empresa</th><th>Patente</th><th>Producto</th><th>Neto</th><th>Estado</th><th>Solicitudes</th>
               </tr>
             </thead>
             <tbody id="tabla-mes">
-              <tr><td colspan="6" class="w3-center">Cargando...</td></tr>
+              <tr><td colspan="7" class="w3-center">Cargando...</td></tr>
             </tbody>
           </table>
         </div>
@@ -286,11 +292,11 @@
             <thead>
               <tr>
                 <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-todos" style="display: none;">Empresa</th><th>Chofer</th><th>Patente</th><th>Producto</th>
-                <th>Tara</th><th>Bruto</th><th>Neto</th><th>Estado</th>
+                <th>Tara</th><th>Bruto</th><th>Neto</th><th>Estado</th><th>Solicitudes</th>
               </tr>
             </thead>
             <tbody id="tabla-todos">
-              <tr><td colspan="9" class="w3-center">Cargando...</td></tr>
+              <tr><td colspan="10" class="w3-center">Cargando...</td></tr>
             </tbody>
           </table>
           <div id="paginador" class="w3-center w3-small" style="display: none; margin-top: 8px;">
@@ -305,10 +311,35 @@
 
   </main>
 
+  <!-- Pedir el cambio de empresa de una pesada, hacer una consulta o ver las que ya se mandaron -->
+  <div id="modal-solicitud" class="w3-modal" role="dialog" aria-modal="true" aria-labelledby="solicitud-titulo">
+    <div class="w3-modal-content w3-card-4 w3-animate-top" style="max-width: 460px;">
+      <header class="w3-container tarjeta-azul"><h3 id="solicitud-titulo"></h3></header>
+      <form id="form-solicitud" class="w3-container w3-padding-16">
+        <p id="solicitud-pesada" class="w3-small w3-text-grey"></p>
+        <div id="solicitud-previas"></div>
+        <p id="solicitud-empresa-caja">
+          <label for="solicitud-empresa">Empresa correcta</label>
+          <select id="solicitud-empresa" class="w3-input w3-border w3-round"></select>
+        </p>
+        <p id="solicitud-mensaje-caja">
+          <label for="solicitud-mensaje" id="solicitud-mensaje-label"></label>
+          <textarea id="solicitud-mensaje" class="w3-input w3-border w3-round" rows="3" maxlength="500"></textarea>
+        </p>
+        <p id="solicitud-error" class="w3-text-red w3-small" role="alert" style="display: none;"></p>
+        <p class="w3-right-align">
+          <button type="button" id="solicitud-cancelar" class="w3-button w3-round w3-light-grey">Cerrar</button>
+          <button type="submit" id="solicitud-enviar" class="w3-button w3-round estado-cerrado">Enviar</button>
+        </p>
+      </form>
+    </div>
+  </div>
+
   <button id="btn-tema" type="button" class="boton-tema" aria-label="Cambiar entre tema claro y oscuro">🌙 Modo oscuro</button>
 
   <script src="../js/auth.js"></script>
   <script src="../js/exportar.js"></script>
+  <script src="../js/cliente-solicitudes.js"></script>
   <script src="../js/cliente.js"></script>
 </body>
 </html>

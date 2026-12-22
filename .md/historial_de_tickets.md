@@ -1678,3 +1678,11 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 ### Verificación
 
 - `pytest`: 343 pasan (17 nuevos en `test_solicitudes.py`: permisos, pesadas y empresas ajenas, repetidas, aprobar, rechazar, responder, facturada después del pedido y backup).
+
+## MejorasVentas-049: pedir cambio de empresa y consultar desde cada pesada (cliente)
+
+- `cliente.html` + `cliente-solicitudes.js`: columna *Solicitudes* en las dos tablas. *Cambiar empresa* (solo con más de una empresa y si la pesada no está facturada ni anulada) y *Consulta*. Mientras no se resuelve, el botón dice *pendiente*; cuando el admin contesta aparece *Ver respuesta*.
+
+### Verificación
+
+- En el navegador con el backend local: pedir un cambio, consulta vacía rechazada, consulta en una pesada facturada, ver lo mandado. Sin errores de consola.
