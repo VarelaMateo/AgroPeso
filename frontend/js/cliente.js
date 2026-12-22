@@ -49,8 +49,8 @@ let ultimoPedido = 0;      // si cambian los filtros rápido, se descartan las r
 let empresasPorId = {};      // las que el backend le deja ver a este cliente
 let variasEmpresas = false;  // con una sola, la columna y el filtro de empresa no se muestran
 
-let COLUMNAS_TODOS = 9;
-let COLUMNAS_MES = 6;
+let COLUMNAS_TODOS = 10;
+let COLUMNAS_MES = 7;
 
 // ---------- Utilidades ----------
 
@@ -150,8 +150,8 @@ async function cargarEmpresas() {
         variasEmpresas = proveedores.length > 1;
         if (!variasEmpresas) return;
         actualizarSelectFiltro(filtroEmpresa, "Todas las empresas", empresasPorId);
-        COLUMNAS_TODOS = 10;
-        COLUMNAS_MES = 7;
+        COLUMNAS_TODOS = 11;
+        COLUMNAS_MES = 8;
         for (const id of ["filtro-empresa-caja", "columna-empresa-todos", "columna-empresa-mes"]) {
             document.getElementById(id).style.display = "";
         }
@@ -187,7 +187,8 @@ function filaTicketCompleta(t) {
         crearCelda(formatoPeso(t.peso_tara)),
         crearCelda(formatoPeso(t.peso_bruto)),
         crearCelda(formatoPeso(t.peso_neto)),
-        crearCeldaEstado(t.estado)
+        crearCeldaEstado(t.estado),
+        crearCeldaSolicitudes(t)
     );
     if (variasEmpresas) fila.children[1].after(crearCelda(nombreEmpresa(t.supplier_id)));
     return fila;
@@ -201,7 +202,8 @@ function filaTicketMes(t) {
         crearCelda(t.patente ?? "—"),
         crearCelda(nombreProducto(t.product_id)),
         crearCelda(formatoPeso(t.peso_neto)),
-        crearCeldaEstado(t.estado)
+        crearCeldaEstado(t.estado),
+        crearCeldaSolicitudes(t)
     );
     if (variasEmpresas) fila.children[1].after(crearCelda(nombreEmpresa(t.supplier_id)));
     return fila;
@@ -320,6 +322,7 @@ async function cargarTickets() {
             pedirJSON(API_TICKETS + consultaDeFiltros({ desde: `${fechaLocalISO().slice(0, 7)}-01` })),
             pedirJSON(`${API_TICKETS}resumen`),
             pedirJSON(`${API_TICKETS}resumen${consultaDeFiltros(rangoMesAnterior())}`),
+            cargarSolicitudes(),
         ]);
         actualizarEstadisticas();
         dibujarTablaMes();
