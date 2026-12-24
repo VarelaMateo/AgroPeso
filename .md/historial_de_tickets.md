@@ -1697,3 +1697,13 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 
 - `pytest`: 343 pasan.
 - En el navegador con el backend local: aprobar desde *Editar*, responder una consulta de una pesada facturada, rechazar, aviso de pesada pagada, panel del empleado sin el botón y la respuesta en la pantalla del cliente, también en modo oscuro. Sin errores de consola.
+
+## MejorasVentas-051: una sola tabla en la pantalla del cliente
+
+- `cliente.html`: queda una sola tabla, con los filtros arriba y las estadísticas abajo. Arranca con los tickets del mes (*Desde* viene cargado con el día 1) y los filtros la cambian; para ver meses anteriores se cambia *Desde*. *Limpiar filtros* vuelve al mes actual.
+- Si se escribe una fecha en el buscador se muestra ese día, aunque sea de otro mes.
+- Las estadísticas siguen siendo generales: no cambian con los filtros. Salen de `/resumen`, sin traer los tickets del mes aparte.
+
+### Verificación
+
+- En el navegador con el backend local: tabla del mes, filtros por empresa y fechas, fecha escrita, sin resultados, rango inválido, limpiar y descarga, en PC y a 375 px de ancho. Sin errores de consola.

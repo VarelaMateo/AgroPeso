@@ -16,8 +16,8 @@ if (!accesoPermitido) {
 const buscador = document.getElementById("buscador");
 const nombreProveedor = document.getElementById("nombre-proveedor");
 const fechaHora = document.getElementById("fecha-hora");
-const tablaTodos = document.getElementById("tabla-todos");
-const tablaMes = document.getElementById("tabla-mes");
+const tablaTickets = document.getElementById("tabla-tickets");
+const tituloTabla = document.querySelector("#titulo-tabla b");
 
 const statTotal = document.getElementById("stat-total");
 const statVariacion = document.getElementById("stat-variacion");
@@ -31,6 +31,10 @@ const filtroDesde = document.getElementById("filtro-desde");
 const filtroHasta = document.getElementById("filtro-hasta");
 const avisoExportar = document.getElementById("aviso-exportar");
 
+function inicioDeMes() {
+    return `${fechaLocalISO().slice(0, 7)}-01`;
+}
+
 function rangoMesAnterior() {
     const hoy = new Date();
     return {
@@ -39,18 +43,16 @@ function rangoMesAnterior() {
     };
 }
 
-let ticketsDelMes = [];
 let resumenTotal = { cantidad: 0, abiertos: 0 };
+let resumenMes = { cantidad: 0, cerrados: 0, neto_cerrado: 0 };
 let resumenMesAnterior = { cantidad: 0 };
 let productosPorId = {};
-let ticketsFiltrados = []; // la página que muestra "Todos los tickets"
 let pagina = 0;
 let ultimoPedido = 0;      // si cambian los filtros rápido, se descartan las respuestas viejas
 let empresasPorId = {};      // las que el backend le deja ver a este cliente
 let variasEmpresas = false;  // con una sola, la columna y el filtro de empresa no se muestran
 
-let COLUMNAS_TODOS = 10;
-let COLUMNAS_MES = 7;
+let COLUMNAS = 10;
 
 // ---------- Utilidades ----------
 
@@ -105,24 +107,22 @@ function mostrarFilaUnica(tbody, texto, columnas) {
 }
 
 function actualizarEstadisticas() {
-    const delMes = ticketsDelMes.filter((t) => t.estado !== "anulado");  // igual que el resumen del mes anterior
     const cantidadMesAnterior = resumenMesAnterior.cantidad;
 
     statTotal.textContent = resumenTotal.cantidad.toLocaleString("es-AR");
 
     if (cantidadMesAnterior === 0) {
-        statVariacion.textContent = `${delMes.length} este mes`;
+        statVariacion.textContent = `${resumenMes.cantidad} este mes`;
     } else {
-        const variacion = Math.round(((delMes.length - cantidadMesAnterior) / cantidadMesAnterior) * 100);
+        const variacion = Math.round(((resumenMes.cantidad - cantidadMesAnterior) / cantidadMesAnterior) * 100);
         statVariacion.textContent = `${variacion >= 0 ? "+" : ""}${variacion}% vs. mes anterior`;
     }
 
     statAbiertas.textContent = resumenTotal.abiertos.toLocaleString("es-AR");
 
-    const netos = delMes.filter((t) => t.peso_neto !== null).map((t) => t.peso_neto);
-    statNetoPromedio.textContent = netos.length === 0
+    statNetoPromedio.textContent = resumenMes.cerrados === 0
         ? "—"
-        : `${Math.round(netos.reduce((a, b) => a + b, 0) / netos.length).toLocaleString("es-AR")} kg`;
+        : `${Math.round(resumenMes.neto_cerrado / resumenMes.cerrados).toLocaleString("es-AR")} kg`;
 }
 
 // ---------- Encabezado ----------
@@ -150,9 +150,8 @@ async function cargarEmpresas() {
         variasEmpresas = proveedores.length > 1;
         if (!variasEmpresas) return;
         actualizarSelectFiltro(filtroEmpresa, "Todas las empresas", empresasPorId);
-        COLUMNAS_TODOS = 11;
-        COLUMNAS_MES = 8;
-        for (const id of ["filtro-empresa-caja", "columna-empresa-todos", "columna-empresa-mes"]) {
+        COLUMNAS = 11;
+        for (const id of ["filtro-empresa-caja", "columna-empresa"]) {
             document.getElementById(id).style.display = "";
         }
     } catch (error) {
@@ -176,7 +175,7 @@ async function cargarProductos() {
 
 // ---------- Tablas ----------
 
-function filaTicketCompleta(t) {
+function filaTicket(t) {
     const fila = document.createElement("tr");
     fila.append(
         crearCelda(numeroDeTicket(t)),
@@ -194,28 +193,18 @@ function filaTicketCompleta(t) {
     return fila;
 }
 
-function filaTicketMes(t) {
-    const fila = document.createElement("tr");
-    fila.append(
-        crearCelda(numeroDeTicket(t)),
-        crearCelda(formatoFechaHora(t)),
-        crearCelda(t.patente ?? "—"),
-        crearCelda(nombreProducto(t.product_id)),
-        crearCelda(formatoPeso(t.peso_neto)),
-        crearCeldaEstado(t.estado),
-        crearCeldaSolicitudes(t)
-    );
-    if (variasEmpresas) fila.children[1].after(crearCelda(nombreEmpresa(t.supplier_id)));
-    return fila;
-}
-
+// El buscador mira patente y chofer; si se escribe una fecha (2026-11-20 o 20/11/2026) busca ese día,
+// en lugar de Desde y Hasta (Desde arranca en el mes actual y taparía los días anteriores)
 function leerFiltros() {
+    const texto = buscador.value.trim();
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(texto) ? texto
+        : /^\d{2}\/\d{2}\/\d{4}$/.test(texto) ? texto.split("/").reverse().join("-") : null;
     return {
-        texto: buscador.value.trim(),
+        texto: dia === null ? texto : "",
         supplierId: filtroEmpresa.value,
         productId: filtroProducto.value,
-        desde: filtroDesde.value,
-        hasta: filtroHasta.value,
+        desde: dia ?? filtroDesde.value,
+        hasta: dia ?? filtroHasta.value,
     };
 }
 
@@ -225,30 +214,20 @@ function actualizarNetoFiltrado({ cerrados, neto_cerrado }) {
     statCerradasFiltradas.textContent = `${cerrados} ${cerrados === 1 ? "pesada cerrada" : "pesadas cerradas"}`;
 }
 
-// El buscador mira patente y chofer; si se escribe una fecha (2026-11-20 o 20/11/2026) busca ese día
 function consultaDeLaTabla(f) {
-    const dia = /^\d{4}-\d{2}-\d{2}$/.test(f.texto) ? f.texto
-        : /^\d{2}\/\d{2}\/\d{4}$/.test(f.texto) ? f.texto.split("/").reverse().join("-") : null;
-    if (dia === null) {
-        return consultaDeFiltros({ buscar: f.texto, supplier_id: f.supplierId, product_id: f.productId, desde: f.desde, hasta: f.hasta });
-    }
-    return consultaDeFiltros({
-        supplier_id: f.supplierId,
-        product_id: f.productId,
-        desde: f.desde > dia ? f.desde : dia,
-        hasta: f.hasta !== "" && f.hasta < dia ? f.hasta : dia,
-    });
+    return consultaDeFiltros({ buscar: f.texto, supplier_id: f.supplierId, product_id: f.productId, desde: f.desde, hasta: f.hasta });
 }
 
-async function dibujarTablaTodos() {
+async function dibujarTabla() {
     const f = leerFiltros();
     const pedido = ++ultimoPedido;
     mostrarPaginador(0, 0);
+    const esDelMes = f.desde === inicioDeMes() && f.hasta === "";
+    tituloTabla.textContent = esDelMes ? "Tickets del mes" : "Tickets";
 
     if (rangoInvalido(f.desde, f.hasta)) {
-        ticketsFiltrados = [];
         actualizarNetoFiltrado({ cerrados: 0, neto_cerrado: 0 });
-        mostrarFilaUnica(tablaTodos, "La fecha Desde es posterior a Hasta", COLUMNAS_TODOS);
+        mostrarFilaUnica(tablaTickets, "La fecha Desde es posterior a Hasta", COLUMNAS);
         return;
     }
 
@@ -259,20 +238,21 @@ async function dibujarTablaTodos() {
             pedirJSON(`${API_TICKETS}resumen${consulta}`),
         ]);
         if (pedido !== ultimoPedido) return;
-        ticketsFiltrados = lista;
         actualizarNetoFiltrado(resumen);
 
         if (resumenTotal.cantidad === 0) {
-            mostrarFilaUnica(tablaTodos, "Todavía no hay pesadas registradas", COLUMNAS_TODOS);
+            mostrarFilaUnica(tablaTickets, "Todavía no hay pesadas registradas", COLUMNAS);
         } else if (lista.length === 0) {
-            mostrarFilaUnica(tablaTodos, "Ningún ticket coincide con los filtros", COLUMNAS_TODOS);
+            mostrarFilaUnica(tablaTickets, esDelMes
+                ? "Ningún ticket de este mes coincide. Para ver meses anteriores, cambiá la fecha Desde"
+                : "Ningún ticket coincide con los filtros", COLUMNAS);
         } else {
-            tablaTodos.replaceChildren(...lista.map(filaTicketCompleta));
+            tablaTickets.replaceChildren(...lista.map(filaTicket));
             mostrarPaginador(pagina, resumen.cantidad);
         }
     } catch (error) {
         console.error("Error al cargar los tickets:", error);
-        mostrarFilaUnica(tablaTodos, "No se pudo cargar el historial. ¿Está encendida la API?", COLUMNAS_TODOS);
+        mostrarFilaUnica(tablaTickets, "No se pudo cargar el historial. ¿Está encendida la API?", COLUMNAS);
     }
 }
 
@@ -305,41 +285,28 @@ async function descargarExcel() {
     descargarCSV(nombreDeArchivo(partes, f.desde, f.hasta, fechaLocalISO()), contenido);
 }
 
-function dibujarTablaMes() {
-    const delMes = ticketsDelMes;
-
-    if (delMes.length === 0) {
-        mostrarFilaUnica(tablaMes, "No hay pesadas este mes", COLUMNAS_MES);
-    } else {
-        tablaMes.replaceChildren(...delMes.map(filaTicketMes));
-    }
-}
-
-// Estadísticas y "Este mes" (solo trae el mes actual y los totales), después "Todos los tickets"
+// Las estadísticas (no dependen de los filtros) y después la tabla
 async function cargarTickets() {
     try {
-        [ticketsDelMes, resumenTotal, resumenMesAnterior] = await Promise.all([
-            pedirJSON(API_TICKETS + consultaDeFiltros({ desde: `${fechaLocalISO().slice(0, 7)}-01` })),
+        [resumenMes, resumenTotal, resumenMesAnterior] = await Promise.all([
+            pedirJSON(`${API_TICKETS}resumen${consultaDeFiltros({ desde: inicioDeMes() })}`),
             pedirJSON(`${API_TICKETS}resumen`),
             pedirJSON(`${API_TICKETS}resumen${consultaDeFiltros(rangoMesAnterior())}`),
             cargarSolicitudes(),
         ]);
         actualizarEstadisticas();
-        dibujarTablaMes();
     } catch (error) {
         console.error("Error al cargar los tickets:", error);
-        const msg = "No se pudo cargar el historial. ¿Está encendida la API?";
-        mostrarFilaUnica(tablaTodos, msg, COLUMNAS_TODOS);
-        mostrarFilaUnica(tablaMes, msg, COLUMNAS_MES);
+        mostrarFilaUnica(tablaTickets, "No se pudo cargar el historial. ¿Está encendida la API?", COLUMNAS);
         return;
     }
-    await dibujarTablaTodos();
+    await dibujarTabla();
 }
 
 // Al cambiar un filtro se vuelve a la primera página; el buscador espera a que se deje de escribir
 function alCambiarFiltros() {
     pagina = 0;
-    dibujarTablaTodos();
+    dibujarTabla();
 }
 
 // ---------- Inicio ----------
@@ -354,19 +321,20 @@ buscador.addEventListener("input", () => {
 for (const filtro of [filtroEmpresa, filtroProducto, filtroDesde, filtroHasta]) {
     filtro.addEventListener("change", alCambiarFiltros);
 }
-document.getElementById("paginador-anterior").addEventListener("click", () => { pagina--; dibujarTablaTodos(); });
-document.getElementById("paginador-siguiente").addEventListener("click", () => { pagina++; dibujarTablaTodos(); });
+document.getElementById("paginador-anterior").addEventListener("click", () => { pagina--; dibujarTabla(); });
+document.getElementById("paginador-siguiente").addEventListener("click", () => { pagina++; dibujarTabla(); });
 document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
     buscador.value = "";
     filtroEmpresa.value = "";
     filtroProducto.value = "";
-    filtroDesde.value = "";
+    filtroDesde.value = inicioDeMes();
     filtroHasta.value = "";
     alCambiarFiltros();
 });
 document.getElementById("btn-descargar").addEventListener("click", descargarExcel);
 
 if (accesoPermitido) {
+    filtroDesde.value = inicioDeMes(); // la tabla arranca con los tickets del mes
     actualizarReloj();
     setInterval(actualizarReloj, 1000);
     Promise.all([cargarEmpresas(), cargarProductos()]).then(cargarTickets); // los nombres tienen que estar antes de dibujar
