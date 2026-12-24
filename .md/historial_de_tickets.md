@@ -1717,3 +1717,13 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 ### Verificación
 
 - En el navegador con el backend local: títulos y totales con cada combinación de filtros, en PC, a 375 px y en modo oscuro. Sin errores de consola.
+
+## MejorasVentas-053: la lista del admin aprovecha la pantalla en notebook
+
+- `admin.html` (solo CSS): la lista de tickets llena toda su caja. Antes su alto dependía de la pantalla y el de la caja, del formulario: en notebook quedaba un hueco abajo.
+- Hasta 1700 px de ancho, el formulario y las acciones son más angostos para que entren todas las columnas, de *Bruto* a *Acciones*.
+
+### Verificación
+
+- `pytest`: 343 pasan.
+- En el navegador con 50 filas de ejemplo: 1366×650, 1536×730 y 1920×950 sin columnas tapadas. En 1280 queda un desplazamiento horizontal de unos 20 px, y es mayor cerca de 1160.
