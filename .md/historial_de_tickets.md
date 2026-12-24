@@ -1727,3 +1727,11 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 
 - `pytest`: 343 pasan.
 - En el navegador con 50 filas de ejemplo: 1366×650, 1536×730 y 1920×950 sin columnas tapadas. En 1280 queda un desplazamiento horizontal de unos 20 px, y es mayor cerca de 1160.
+
+## MejorasVentas-054: los botones del panel de admin entran en el celular
+
+- `admin.html`: los botones de la barra superior bajan de renglón cuando no entran. Antes seguían de largo y la página quedaba más ancha que la pantalla.
+
+### Verificación
+
+- En el navegador con el backend local: sin desborde a 375, 1000, 1366 y 1920 px; en las dos últimas la barra queda igual. `pytest`: 343 pasan.
