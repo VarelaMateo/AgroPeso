@@ -81,11 +81,27 @@
     /* Compu: todo entra en la pantalla (la tabla se desplaza por dentro), sin el espacio extra para el botón de tema */
     @media (min-width: 1151px) {
       body:has(> .boton-tema) { padding-bottom: 0; }
+      /* La lista llena su caja: en notebook el formulario es más alto que la pantalla y la caja se estira con él */
+      .caja-punteada { display: flex; flex-direction: column; }
+      .col-tabla .w3-responsive { flex: 1 1 0; max-height: none; }
+    }
+    /* Notebook: formulario y acciones más angostos para que entren todas las columnas de la tabla */
+    @media (min-width: 1151px) and (max-width: 1700px) {
+      .panel-principal { gap: 16px; padding-left: 16px; padding-right: 16px; }
+      .col-form { flex-basis: 340px; }
+      .col-centro { flex-basis: 210px; }
+      .tarjeta-brillo { padding-left: 16px; padding-right: 16px; }
+      #fecha, #hora { padding: 5px 8px !important; }  /* la fecha entera */
+      .caja-punteada.w3-padding { padding: 8px !important; }
+      .col-tabla th, .col-tabla td { padding: 8px 5px; }
     }
     /* Pantalla mediana: formulario y acciones lado a lado, la tabla abajo a todo el ancho */
     @media (max-width: 1150px) {
       .col-form, .col-centro { flex: 1 1 280px; }
       .col-tabla { flex-basis: 100%; }
+    }
+    @media (min-width: 641px) and (max-width: 1150px) {
+      .col-tabla .w3-responsive { max-height: calc(100vh - 140px); }  /* sola en su fila: casi toda la pantalla */
     }
     /* Celular: todo apilado, botones grandes uno abajo del otro */
     @media (max-width: 640px) {
