@@ -23,8 +23,7 @@ const statTotal = document.getElementById("stat-total");
 const statVariacion = document.getElementById("stat-variacion");
 const statAbiertas = document.getElementById("stat-abiertas");
 const statNetoPromedio = document.getElementById("stat-neto-promedio");
-const statNetoFiltrado = document.getElementById("stat-neto-filtrado");
-const statCerradasFiltradas = document.getElementById("stat-cerradas-filtradas");
+const statFiltradas = document.getElementById("stat-filtradas");
 const filtroEmpresa = document.getElementById("filtro-empresa");
 const filtroProducto = document.getElementById("filtro-producto");
 const filtroDesde = document.getElementById("filtro-desde");
@@ -208,10 +207,19 @@ function leerFiltros() {
     };
 }
 
-// Total neto de los tickets cerrados que pasan el filtro actual (todas las páginas)
-function actualizarNetoFiltrado({ cerrados, neto_cerrado }) {
-    statNetoFiltrado.textContent = `${neto_cerrado.toLocaleString("es-AR")} kg`;
-    statCerradasFiltradas.textContent = `${cerrados} ${cerrados === 1 ? "pesada cerrada" : "pesadas cerradas"}`;
+// "Tickets de Maíz de Don Ramón SRL desde 01/11": lo que se eligió en los filtros
+function tituloDeFiltros(f) {
+    const dia = (fecha) => formatoFecha(fecha).replace(`/${new Date().getFullYear()}`, ""); // el año solo si es otro
+    const partes = ["Tickets"];
+    if (f.productId !== "") partes.push(`de ${nombreProducto(f.productId)}`);
+    if (f.supplierId !== "") partes.push(`de ${nombreEmpresa(f.supplierId)}`);
+    if (f.desde === inicioDeMes() && f.hasta === "") partes.push("del mes");
+    else if (f.desde !== "" && f.desde === f.hasta) partes.push(`del ${dia(f.desde)}`);
+    else {
+        if (f.desde !== "") partes.push(`desde ${dia(f.desde)}`);
+        if (f.hasta !== "") partes.push(`hasta ${dia(f.hasta)}`);
+    }
+    return partes.length === 1 ? "Todos los tickets" : partes.join(" ");
 }
 
 function consultaDeLaTabla(f) {
@@ -223,10 +231,10 @@ async function dibujarTabla() {
     const pedido = ++ultimoPedido;
     mostrarPaginador(0, 0);
     const esDelMes = f.desde === inicioDeMes() && f.hasta === "";
-    tituloTabla.textContent = esDelMes ? "Tickets del mes" : "Tickets";
+    tituloTabla.textContent = tituloDeFiltros(f);
 
     if (rangoInvalido(f.desde, f.hasta)) {
-        actualizarNetoFiltrado({ cerrados: 0, neto_cerrado: 0 });
+        statFiltradas.textContent = "0";
         mostrarFilaUnica(tablaTickets, "La fecha Desde es posterior a Hasta", COLUMNAS);
         return;
     }
@@ -238,7 +246,7 @@ async function dibujarTabla() {
             pedirJSON(`${API_TICKETS}resumen${consulta}`),
         ]);
         if (pedido !== ultimoPedido) return;
-        actualizarNetoFiltrado(resumen);
+        statFiltradas.textContent = resumen.cantidad.toLocaleString("es-AR"); // todas las páginas, sin las anuladas
 
         if (resumenTotal.cantidad === 0) {
             mostrarFilaUnica(tablaTickets, "Todavía no hay pesadas registradas", COLUMNAS);

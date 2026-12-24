@@ -67,8 +67,8 @@
       border-color: var(--azul-oscuro);
     }
 
-    .caja-buscador { max-width: 720px; }
-    .neto-filtrado { margin: 12px 8px; }
+    .caja-buscador { width: calc(50vw + 56px); min-width: min(100%, 480px); max-width: 100%; } /* media pantalla + la lupa */
+    .total-filtradas { margin: 0 8px 12px; }
 
     .btn-buscar {
       width: 44px;
@@ -195,26 +195,20 @@
       </div>
     </header>
 
-    <h1 id="titulo-tabla" class="w3-xxxlarge"><b>Tickets del mes</b></h1>
-
     <!-- Tabla (ocupa todo el ancho): arranca en el mes actual y los filtros la cambian -->
     <div class="w3-container">
 
-      <section class="w3-margin-bottom">
+      <section class="w3-margin-top w3-margin-bottom">
         <div class="w3-row caja-buscador">
           <div class="w3-col" style="width: 56px;">
             <button id="btn-buscar" type="button" class="btn-buscar" aria-label="Buscar">🔍</button>
-          </div>
-          <div class="w3-col w3-right" style="width: auto; padding-left: 8px;">
-            <button id="btn-descargar" type="button" class="btn-descargar"
-                    title="Descarga en CSV (Excel) los tickets filtrados">Descargar Excel</button>
           </div>
           <div class="w3-rest">
             <input id="buscador" class="buscador" type="search"
                    placeholder="buscar por patente o chofer" autocomplete="off">
           </div>
         </div>
-        <!-- Filtros combinables (AND): afectan la tabla, el total neto filtrado y la descarga -->
+        <!-- Filtros combinables (AND): afectan el título, el total, la tabla y la descarga -->
         <section class="barra-filtros" aria-label="Filtros">
           <div id="filtro-empresa-caja" class="filtro" style="display: none;">
             <label for="filtro-empresa">Empresa</label>
@@ -237,10 +231,12 @@
             <input id="filtro-hasta" type="date">
           </div>
           <button id="btn-limpiar-filtros" type="button" class="btn-limpiar">Limpiar filtros</button>
+          <button id="btn-descargar" type="button" class="btn-descargar"
+                  title="Descarga en CSV (Excel) los tickets filtrados">Descargar Excel</button>
           <span id="aviso-exportar" class="w3-text-red w3-small" role="status" style="display: none;"></span>
         </section>
-        <p class="neto-filtrado">Total neto filtrado: <b id="stat-neto-filtrado">—</b>
-          <span id="stat-cerradas-filtradas" class="w3-small w3-text-grey"></span></p>
+        <h1 id="titulo-tabla" class="w3-xxlarge" style="overflow-wrap: anywhere;"><b>Tickets del mes</b></h1>
+        <p class="total-filtradas">Total de pesadas filtradas: <b id="stat-filtradas">—</b></p>
         <div class="panel-tabla">
           <table class="w3-table w3-hoverable">
             <thead>
