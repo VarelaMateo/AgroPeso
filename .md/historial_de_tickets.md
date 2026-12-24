@@ -1707,3 +1707,13 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 ### Verificación
 
 - En el navegador con el backend local: tabla del mes, filtros por empresa y fechas, fecha escrita, sin resultados, rango inválido, limpiar y descarga, en PC y a 375 px de ancho. Sin errores de consola.
+
+## MejorasVentas-052: título según los filtros y buscador más ancho (cliente)
+
+- `cliente.html`: arriba el buscador (media pantalla en PC), abajo los filtros con *Limpiar filtros* y *Descargar Excel*, después el título, el total y la tabla.
+- El título dice lo que se filtró: *Tickets del mes*, *Tickets de Maíz del mes*, *Tickets de Don Ramón SRL desde 01/11*. El año aparece solo si no es el actual.
+- *Total de pesadas filtradas* reemplaza a *Total neto filtrado*. No cuenta las anuladas, igual que las estadísticas.
+
+### Verificación
+
+- En el navegador con el backend local: títulos y totales con cada combinación de filtros, en PC, a 375 px y en modo oscuro. Sin errores de consola.
