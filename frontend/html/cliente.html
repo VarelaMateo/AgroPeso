@@ -93,7 +93,7 @@
       background: linear-gradient(160deg, var(--azul-oscuro), var(--azul-claro));
     }
 
-    /* Filtros combinables arriba de "Todos los tickets" */
+    /* Filtros combinables arriba de la tabla */
     .barra-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 12px 8px 0; }
     .barra-filtros .filtro { display: flex; flex-direction: column; min-width: 150px; }
     .barra-filtros label { font-size: 12px; padding-left: 12px; color: #757575; }
@@ -195,58 +195,12 @@
       </div>
     </header>
 
-    <!-- Tarjetas de estadísticas -->
-    <section class="w3-content w3-row-padding w3-margin-top w3-margin-bottom" style="max-width: 1140px;">
+    <h1 id="titulo-tabla" class="w3-xxxlarge"><b>Tickets del mes</b></h1>
 
-      <div class="w3-third w3-margin-bottom">
-        <div class="tarjeta tarjeta-azul">
-          <div class="icono-circulo w3-white">🚚</div>
-          <span class="w3-small">Total de pesadas</span>
-          <p class="numero" id="stat-total">—</p>
-          <span id="stat-variacion" class="w3-tiny"></span>
-        </div>
-      </div>
-
-      <div class="w3-third w3-margin-bottom">
-        <div class="tarjeta tarjeta-gris">
-          <div class="icono-circulo w3-black">⏳</div>
-          <span class="w3-small w3-text-grey">Pesadas abiertas</span>
-          <p class="numero" id="stat-abiertas">—</p>
-        </div>
-      </div>
-
-      <div class="w3-third w3-margin-bottom">
-        <div class="tarjeta tarjeta-azul">
-          <span class="w3-small">Peso neto promedio del mes</span>
-          <p class="numero" id="stat-neto-promedio">—</p>
-        </div>
-      </div>
-
-    </section>
-
-    <h1 class="w3-xxxlarge"><b>Tickets</b></h1>
-
-    <!-- Tablas (ocupan todo el ancho) -->
+    <!-- Tabla (ocupa todo el ancho): arranca en el mes actual y los filtros la cambian -->
     <div class="w3-container">
 
       <section class="w3-margin-bottom">
-        <h2 class="w3-xlarge"><b>Tickets del mes</b></h2>
-        <div class="panel-tabla">
-          <table class="w3-table w3-hoverable">
-            <thead>
-              <tr>
-                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-mes" style="display: none;">Empresa</th><th>Patente</th><th>Producto</th><th>Neto</th><th>Estado</th><th>Solicitudes</th>
-              </tr>
-            </thead>
-            <tbody id="tabla-mes">
-              <tr><td colspan="7" class="w3-center">Cargando...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="w3-margin-bottom">
-        <h2 class="w3-xlarge"><b>Todos los tickets</b></h2>
         <div class="w3-row caja-buscador">
           <div class="w3-col" style="width: 56px;">
             <button id="btn-buscar" type="button" class="btn-buscar" aria-label="Buscar">🔍</button>
@@ -260,7 +214,7 @@
                    placeholder="buscar por patente o chofer" autocomplete="off">
           </div>
         </div>
-        <!-- Filtros combinables (AND): afectan "Todos los tickets", el total neto filtrado y la descarga -->
+        <!-- Filtros combinables (AND): afectan la tabla, el total neto filtrado y la descarga -->
         <section class="barra-filtros" aria-label="Filtros">
           <div id="filtro-empresa-caja" class="filtro" style="display: none;">
             <label for="filtro-empresa">Empresa</label>
@@ -291,11 +245,11 @@
           <table class="w3-table w3-hoverable">
             <thead>
               <tr>
-                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa-todos" style="display: none;">Empresa</th><th>Chofer</th><th>Patente</th><th>Producto</th>
+                <th>ID</th><th>Fecha y hora</th><th id="columna-empresa" style="display: none;">Empresa</th><th>Chofer</th><th>Patente</th><th>Producto</th>
                 <th>Tara</th><th>Bruto</th><th>Neto</th><th>Estado</th><th>Solicitudes</th>
               </tr>
             </thead>
-            <tbody id="tabla-todos">
+            <tbody id="tabla-tickets">
               <tr><td colspan="10" class="w3-center">Cargando...</td></tr>
             </tbody>
           </table>
@@ -308,6 +262,35 @@
       </section>
 
     </div>
+
+    <!-- Tarjetas de estadísticas -->
+    <section class="w3-content w3-row-padding w3-margin-top w3-margin-bottom" style="max-width: 1140px;">
+
+      <div class="w3-third w3-margin-bottom">
+        <div class="tarjeta tarjeta-azul">
+          <div class="icono-circulo w3-white">🚚</div>
+          <span class="w3-small">Total de pesadas</span>
+          <p class="numero" id="stat-total">—</p>
+          <span id="stat-variacion" class="w3-tiny"></span>
+        </div>
+      </div>
+
+      <div class="w3-third w3-margin-bottom">
+        <div class="tarjeta tarjeta-gris">
+          <div class="icono-circulo w3-black">⏳</div>
+          <span class="w3-small w3-text-grey">Pesadas abiertas</span>
+          <p class="numero" id="stat-abiertas">—</p>
+        </div>
+      </div>
+
+      <div class="w3-third w3-margin-bottom">
+        <div class="tarjeta tarjeta-azul">
+          <span class="w3-small">Peso neto promedio del mes</span>
+          <p class="numero" id="stat-neto-promedio">—</p>
+        </div>
+      </div>
+
+    </section>
 
   </main>
 
