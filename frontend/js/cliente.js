@@ -23,6 +23,7 @@ const statTotal = document.getElementById("stat-total");
 const statVariacion = document.getElementById("stat-variacion");
 const statAbiertas = document.getElementById("stat-abiertas");
 const statNetoPromedio = document.getElementById("stat-neto-promedio");
+const estadisticasEmpresa = document.getElementById("estadisticas-empresa");
 const statFiltradas = document.getElementById("stat-filtradas");
 const filtroEmpresa = document.getElementById("filtro-empresa");
 const filtroEmpresaTexto = document.getElementById("filtro-empresa-texto");
@@ -44,12 +45,10 @@ function rangoMesAnterior() {
     };
 }
 
-let resumenTotal = { cantidad: 0, abiertos: 0 };
-let resumenMes = { cantidad: 0, cerrados: 0, neto_cerrado: 0 };
-let resumenMesAnterior = { cantidad: 0 };
 let productosPorId = {};
 let pagina = 0;
 let ultimoPedido = 0;      // si cambian los filtros rápido, se descartan las respuestas viejas
+let ultimoPedidoEstadisticas = 0;
 let empresasPorId = {};      // las que el backend le deja ver a este cliente
 let variasEmpresas = false;  // con una sola, la columna y el filtro de empresa no se muestran
 
@@ -107,7 +106,7 @@ function mostrarFilaUnica(tbody, texto, columnas) {
     tbody.replaceChildren(fila);
 }
 
-function actualizarEstadisticas() {
+function actualizarEstadisticas(resumenMes, resumenTotal, resumenMesAnterior) {
     const cantidadMesAnterior = resumenMesAnterior.cantidad;
 
     statTotal.textContent = resumenTotal.cantidad.toLocaleString("es-AR");
@@ -124,6 +123,26 @@ function actualizarEstadisticas() {
     statNetoPromedio.textContent = resumenMes.cerrados === 0
         ? "—"
         : `${Math.round(resumenMes.neto_cerrado / resumenMes.cerrados).toLocaleString("es-AR")} kg`;
+}
+
+// Total, abiertas y promedio de las empresas tildadas (ninguna = todas). Los demás filtros no las cambian
+async function cargarEstadisticas() {
+    const pedido = ++ultimoPedidoEstadisticas;
+    const supplier_id = empresasElegidas();
+    const resumen = (fechas) => pedirJSON(`${API_TICKETS}resumen${consultaDeFiltros({ supplier_id, ...fechas })}`);
+    try {
+        const resumenes = await Promise.all([resumen({ desde: inicioDeMes() }), resumen({}), resumen(rangoMesAnterior())]);
+        if (pedido !== ultimoPedidoEstadisticas) return;
+        actualizarEstadisticas(...resumenes);
+    } catch (error) {
+        if (pedido !== ultimoPedidoEstadisticas) return;
+        console.error("Error al cargar las estadísticas:", error);
+        // Mejor sin dato que con los números de la empresa anterior
+        for (const stat of [statTotal, statAbiertas, statNetoPromedio]) stat.textContent = "—";
+        statVariacion.textContent = "";
+    }
+    estadisticasEmpresa.textContent = supplier_id.length === 0 ? "Todas las empresas"
+        : supplier_id.map(nombreEmpresa).join(", ");
 }
 
 // ---------- Filtro de empresas (una o varias) ----------
@@ -200,7 +219,7 @@ async function cargarEmpresas() {
         if (!variasEmpresas) return;
         armarFiltroEmpresas();
         COLUMNAS = 11;
-        for (const id of ["filtro-empresa-caja", "columna-empresa"]) {
+        for (const id of ["filtro-empresa-caja", "columna-empresa", "estadisticas-titulo"]) {
             document.getElementById(id).style.display = "";
         }
     } catch (error) {
@@ -306,7 +325,8 @@ async function dibujarTabla() {
         if (pedido !== ultimoPedido) return;
         statFiltradas.textContent = resumen.cantidad.toLocaleString("es-AR"); // todas las páginas, sin las anuladas
 
-        if (resumenTotal.cantidad === 0) {
+        const sinFiltros = Object.values(f).every((valor) => valor.length === 0);
+        if (sinFiltros && lista.length === 0 && pagina === 0) {
             mostrarFilaUnica(tablaTickets, "Todavía no hay pesadas registradas", COLUMNAS);
         } else if (lista.length === 0) {
             mostrarFilaUnica(tablaTickets, esDelMes
@@ -353,28 +373,21 @@ async function descargarExcel() {
     descargarCSV(nombreDeArchivo(partes, f.desde, f.hasta, fechaLocalISO()), contenido);
 }
 
-// Las estadísticas (no dependen de los filtros) y después la tabla
 async function cargarTickets() {
-    try {
-        [resumenMes, resumenTotal, resumenMesAnterior] = await Promise.all([
-            pedirJSON(`${API_TICKETS}resumen${consultaDeFiltros({ desde: inicioDeMes() })}`),
-            pedirJSON(`${API_TICKETS}resumen`),
-            pedirJSON(`${API_TICKETS}resumen${consultaDeFiltros(rangoMesAnterior())}`),
-            cargarSolicitudes(),
-        ]);
-        actualizarEstadisticas();
-    } catch (error) {
-        console.error("Error al cargar los tickets:", error);
-        mostrarFilaUnica(tablaTickets, "No se pudo cargar el historial. ¿Está encendida la API?", COLUMNAS);
-        return;
-    }
-    await dibujarTabla();
+    await cargarSolicitudes(); // antes de dibujar: cada fila muestra las suyas
+    await Promise.all([cargarEstadisticas(), dibujarTabla()]);
 }
 
 // Al cambiar un filtro se vuelve a la primera página; el buscador espera a que se deje de escribir
 function alCambiarFiltros() {
     pagina = 0;
     dibujarTabla();
+}
+
+function alCambiarEmpresas() {
+    actualizarTextoEmpresas();
+    cargarEstadisticas();
+    alCambiarFiltros();
 }
 
 // ---------- Inicio ----------
@@ -386,7 +399,7 @@ buscador.addEventListener("input", () => {
     clearTimeout(esperaBuscador);
     esperaBuscador = setTimeout(alCambiarFiltros, 300);
 });
-filtroEmpresaOpciones.addEventListener("change", () => { actualizarTextoEmpresas(); alCambiarFiltros(); });
+filtroEmpresaOpciones.addEventListener("change", alCambiarEmpresas);
 // El desplegable de empresas se cierra al tocar afuera o con Escape
 document.addEventListener("click", (e) => { if (!filtroEmpresa.contains(e.target)) filtroEmpresa.open = false; });
 filtroEmpresa.addEventListener("keydown", (e) => {
@@ -405,11 +418,10 @@ document.getElementById("paginador-siguiente").addEventListener("click", () => {
 document.getElementById("btn-limpiar-filtros").addEventListener("click", () => {
     buscador.value = "";
     for (const casilla of filtroEmpresaOpciones.querySelectorAll("input")) casilla.checked = false;
-    actualizarTextoEmpresas();
     filtroProducto.value = "";
     filtroDesde.value = "";
     filtroHasta.value = "";
-    alCambiarFiltros();
+    alCambiarEmpresas();
 });
 document.getElementById("btn-descargar").addEventListener("click", descargarExcel);
 
