@@ -1760,3 +1760,13 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 
 - `pytest`: 344 pasan.
 - En el navegador con el backend local: cada botón y combinación de filtros, paginado, descarga y cliente de una sola empresa, en PC, a 375 px y en modo oscuro. Sin errores de JavaScript.
+
+## MejorasVentas-057: las estadísticas siguen a la empresa elegida (cliente)
+
+- `cliente.js`: al filtrar por una o varias empresas, *Total de pesadas*, la variación contra el mes anterior, *Pesadas abiertas* y *Peso neto promedio del mes* se calculan solo con esas empresas. Sin ninguna tildada, con todas.
+- El producto, las fechas y el buscador siguen sin cambiar las tarjetas.
+- `cliente.html`: con más de una empresa, arriba de las tarjetas dice de cuáles son los números.
+
+### Verificación
+
+- En el navegador con la API simulada: una empresa, varias, todas, *Limpiar filtros*, respuestas fuera de orden, error de la API y cliente de una sola empresa.
