@@ -43,8 +43,9 @@ def create_ticket(datos: TicketCreate, db: Session = Depends(get_db), user: Usua
     except TicketDuplicadoError as e:
         raise HTTPException(status_code=409, detail=str(e))
 
-# Filtros comunes del listado y del resumen; los vacíos no filtran
-def filtros_de_tickets(estado: Optional[EstadoTicket] = None, supplier_id: Optional[int] = None,
+# Filtros comunes del listado y del resumen; los vacíos no filtran.
+# supplier_id se puede repetir (?supplier_id=1&supplier_id=2) para ver varias empresas a la vez
+def filtros_de_tickets(estado: Optional[EstadoTicket] = None, supplier_id: Optional[list[int]] = Query(None, max_length=200),
                        product_id: Optional[int] = None, facturado: Optional[bool] = None,
                        desde: Optional[date] = None, hasta: Optional[date] = None,
                        buscar: Optional[str] = Query(None, max_length=100),

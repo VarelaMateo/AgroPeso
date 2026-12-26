@@ -67,7 +67,7 @@ def test_filtros_paginacion_y_resumen(session, proveedor):
     viejo = Ticket(date(2020, 1, 15), "Chofer Viejo", "AAA111", 10000, 30000, proveedor.id, estado=EstadoTicket.CERRADO)
     viejo = repo.create_ticket(viejo)
     otro = repo.create_ticket(Ticket(date(2020, 1, 20), "Otro Chofer", "BBB222", 10000, None, proveedor.id))
-    filtros = {"supplier_id": proveedor.id, "desde": date(2020, 1, 1), "hasta": date(2020, 1, 31)}
+    filtros = {"supplier_id": [proveedor.id], "desde": date(2020, 1, 1), "hasta": date(2020, 1, 31)}
 
     # más nuevo primero, de a una página
     assert [t.id for t in repo.get_all_tickets(limit=1, **filtros)] == [otro.id]

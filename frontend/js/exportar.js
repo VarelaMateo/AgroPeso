@@ -22,9 +22,11 @@ async function pedirJSON(url) {
     return respuesta.json();
 }
 
-// "?supplier_id=3&desde=2026-11-01" con los filtros que tienen valor ("" o null no filtran)
+// "?supplier_id=3&desde=2026-11-01" con los filtros que tienen valor ("" o null no filtran).
+// Una lista repite el parámetro: { supplier_id: [3, 5] } -> "?supplier_id=3&supplier_id=5" (vacía no filtra)
 function consultaDeFiltros(filtros) {
-    return "?" + new URLSearchParams(Object.entries(filtros).filter(([, v]) => v !== "" && v != null));
+    const pares = Object.entries(filtros).flatMap(([clave, valor]) => [valor].flat().map((v) => [clave, v]));
+    return "?" + new URLSearchParams(pares.filter(([, v]) => v !== "" && v != null));
 }
 
 // Paginador Anterior / Siguiente del HTML (ids "paginador-..."); se oculta si todo entra en una página

@@ -30,11 +30,12 @@ class TicketRepository:
         return self._to_entity(ticket_db)
 
     # Todos los filtros son opcionales y se combinan con AND (None o "" no filtra)
-    def _filtrar(self, consulta, estado: Optional[EstadoTicket] = None, supplier_id=None, product_id=None,
+    def _filtrar(self, consulta, estado: Optional[EstadoTicket] = None,
+                 supplier_id: Optional[list[int]] = None, product_id=None,
                  facturado: Optional[bool] = None, desde: Optional[date] = None, hasta: Optional[date] = None,
                  buscar: Optional[str] = None, numero: Optional[int] = None,
                  supplier_ids: Optional[list[int]] = None):
-        # supplier_ids: las empresas permitidas al cliente. Se suma (AND) al supplier_id que haya elegido
+        # supplier_ids: las empresas permitidas al cliente. Se suma (AND) a las que haya elegido en supplier_id
         if supplier_ids is not None:
             consulta = consulta.where(TicketDB.supplier_id.in_(supplier_ids))
         if numero is not None:
@@ -44,7 +45,7 @@ class TicketRepository:
         if estado is not None:
             consulta = consulta.where(TicketDB.estado == estado.value)
         if supplier_id is not None:
-            consulta = consulta.where(TicketDB.supplier_id == supplier_id)
+            consulta = consulta.where(TicketDB.supplier_id.in_(supplier_id))
         if product_id is not None:
             consulta = consulta.where(TicketDB.product_id == product_id)
         if facturado is not None:
@@ -60,7 +61,7 @@ class TicketRepository:
         return consulta
 
     # limit=None trae todo lo que coincide (lo usa la exportación); las tablas piden de a una página
-    def get_all_tickets(self, estado: Optional[EstadoTicket] = None, supplier_id=None,
+    def get_all_tickets(self, estado: Optional[EstadoTicket] = None, supplier_id: Optional[list[int]] = None,
                         limit: Optional[int] = None, offset: int = 0, **filtros) -> list[Ticket]:
         consulta = self._filtrar(select(TicketDB), estado, supplier_id, **filtros)
         consulta = consulta.order_by(TicketDB.fecha.desc(), TicketDB.hora.desc(), TicketDB.id.desc())

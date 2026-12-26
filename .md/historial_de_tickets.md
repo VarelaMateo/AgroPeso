@@ -1747,3 +1747,16 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 
 - `pytest`: 343 pasan.
 - En el navegador con el backend local: prender, recargar, recorrer las pantallas y apagar, en claro y oscuro. Cambiar el estilo no borra el formulario a medio cargar.
+
+## MejorasVentas-056: más pesadas a la vista y filtros más rápidos (cliente)
+
+- `cliente.html`: la tabla ocupa casi todo el alto de la pantalla antes de deslizar (antes, 360 px fijos). Sigue de a 50 pesadas por página, y al pasar de página arranca desde arriba.
+- El cliente entra viendo **todas** sus pesadas, no solo las del mes. *Limpiar filtros* vuelve a ese estado.
+- Botones *Todas*, *Este mes* y *Hoy* al lado de las fechas; queda marcado el que está en uso.
+- Con más de una empresa, el filtro es un desplegable con casillas para elegir una o varias. Vale también para el total y la descarga.
+- API: en `GET /tickets/` y `/tickets/resumen`, `supplier_id` se puede repetir. Con uno solo funciona igual que antes, y una empresa ajena sigue sin devolver nada.
+
+### Verificación
+
+- `pytest`: 344 pasan.
+- En el navegador con el backend local: cada botón y combinación de filtros, paginado, descarga y cliente de una sola empresa, en PC, a 375 px y en modo oscuro. Sin errores de JavaScript.
