@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="../img/favicon.png">
   <link rel="stylesheet" href="../css/w3.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Archivo+Narrow:wght@400..700&family=Manuale:wght@500..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/styles.css">
   <style>
     /* CSS propio: solo lo que W3.CSS no puede hacer (degradados, fuente y detalles del diseño) */
@@ -171,6 +171,7 @@
       color: #fff;
     }
   </style>
+  <link rel="stylesheet" href="../css/empresarial.css"> <!-- prueba de estilo: va último -->
 </head>
 <body data-clase-oscura="cliente-oscuro">
   <script src="../js/tema.js"></script>
@@ -187,8 +188,8 @@
 
         <div class="w3-col m6 s12 w3-right-align w3-padding">
           <a href="cliente_facturas.html" class="btn-facturas">Facturas</a>
-          <button id="btn-clave" type="button" class="btn-salir">cambiar contraseña</button>
-          <button id="btn-salir" type="button" class="btn-salir">cerrar sesión</button>
+          <button id="btn-clave" type="button" class="btn-salir">Cambiar contraseña</button>
+          <button id="btn-salir" type="button" class="btn-salir">Cerrar sesión</button>
           <br>
           <span id="fecha-hora" class="w3-small w3-text-grey"></span>
         </div>
@@ -201,11 +202,11 @@
       <section class="w3-margin-top w3-margin-bottom">
         <div class="w3-row caja-buscador">
           <div class="w3-col" style="width: 56px;">
-            <button id="btn-buscar" type="button" class="btn-buscar" aria-label="Buscar">🔍</button>
+            <button id="btn-buscar" type="button" class="btn-buscar" aria-label="Buscar"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5"/><path d="M12 12l5 5"/></svg></button>
           </div>
           <div class="w3-rest">
             <input id="buscador" class="buscador" type="search"
-                   placeholder="buscar por patente o chofer" autocomplete="off">
+                   placeholder="Buscar por patente o chofer" autocomplete="off">
           </div>
         </div>
         <!-- Filtros combinables (AND): afectan el título, el total, la tabla y la descarga -->
@@ -314,7 +315,7 @@
     </div>
   </div>
 
-  <button id="btn-tema" type="button" class="boton-tema" aria-label="Cambiar entre tema claro y oscuro">🌙 Modo oscuro</button>
+  <button id="btn-tema" type="button" class="boton-tema" aria-label="Cambiar entre tema claro y oscuro">Modo oscuro</button>
 
   <script src="../js/auth.js"></script>
   <script src="../js/exportar.js"></script>

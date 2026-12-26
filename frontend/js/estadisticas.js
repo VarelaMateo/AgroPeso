@@ -3,9 +3,9 @@
 const API_ESTADISTICAS = `${API_BASE}/estadisticas/`;
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
                "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const COLORES = { verde: "#8bc34a", azul: "#2196f3", ambar: "#ffb300", rojo: "#ef5350", texto: "#e8ebe9",
-                  suave: "#9aa39e", grilla: "#2d3230" };
-const PALETA = ["#8bc34a", "#2196f3", "#ffb300", "#ab47bc", "#26a69a", "#ef5350", "#8d6e63", "#78909c"];
+const COLORES = { verde: "#4f9474", azul: "#86b3e3", ambar: "#d9ac4e", rojo: "#bf5f5c", texto: "#e7ebe9",
+                  suave: "#a3aeaa", grilla: "#343d3d" };
+const PALETA = ["#4f9474", "#86b3e3", "#d9ac4e", "#9a7fbd", "#bf5f5c", "#57a9ad", "#b58a6a", "#8794a0"];
 
 // Guardia de rol (obtenerSesion, borrarToken, fetchConToken y cerrarSesion vienen de auth.js)
 const sesion = obtenerSesion();
@@ -27,7 +27,7 @@ const numero = (v) => v.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 
 Chart.defaults.color = COLORES.suave;
 Chart.defaults.borderColor = COLORES.grilla;
-Chart.defaults.font.family = "Poppins, sans-serif";
+Chart.defaults.font.family = "'Archivo Narrow', sans-serif";
 Chart.defaults.maintainAspectRatio = false;
 
 function mostrarMensaje(texto, tipo) {
@@ -105,7 +105,7 @@ const ejeSinGrilla = { grid: { display: false } };
 function barrasHorizontales(id, etiquetas, valores, color, formato) {
     dibujar(id, {
         type: "bar",
-        data: { labels: etiquetas, datasets: [{ data: valores, backgroundColor: color, borderRadius: 4 }] },
+        data: { labels: etiquetas, datasets: [{ data: valores, backgroundColor: color }] },
         options: {
             indexAxis: "y",
             plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => formato(c.raw, c.dataIndex) } } },
@@ -123,7 +123,7 @@ function pintarGraficos(datos) {
             labels: cortos,
             datasets: [
                 { type: "bar", label: "Toneladas netas", data: meses.map((m) => m.kg_netos / 1000),
-                  backgroundColor: COLORES.verde, borderRadius: 4, yAxisID: "y", order: 2 },
+                  backgroundColor: COLORES.verde, yAxisID: "y", order: 2 },
                 { type: "line", label: "Camiones", data: meses.map((m) => m.camiones),
                   borderColor: COLORES.azul, backgroundColor: COLORES.azul, cubicInterpolationMode: "monotone", yAxisID: "y1", order: 1 },
             ],
@@ -193,7 +193,7 @@ function pintarGraficos(datos) {
             labels: datos.productos.map((p) => p.producto),
             datasets: [{ data: datos.productos.map((p) => p.kg_netos / 1000),
                          backgroundColor: datos.productos.map((_, i) => PALETA[i % PALETA.length]),
-                         borderColor: "#1d201f" }],
+                         borderColor: "#1c2223" }],
         },
         options: {
             plugins: {
@@ -210,7 +210,7 @@ function pintarGraficos(datos) {
         type: "bar",
         data: {
             labels: datos.franja_horaria.map((_, h) => `${String(h).padStart(2, "0")}h`),
-            datasets: [{ label: "Camiones", data: datos.franja_horaria, backgroundColor: COLORES.verde, borderRadius: 4 }],
+            datasets: [{ label: "Camiones", data: datos.franja_horaria, backgroundColor: COLORES.verde }],
         },
         options: { plugins: { legend: { display: false } }, scales: { x: ejeSinGrilla, y: { ticks: { precision: 0 } } } },
     });
