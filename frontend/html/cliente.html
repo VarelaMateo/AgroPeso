@@ -46,7 +46,7 @@
       background: var(--gris-panel);
       border-radius: 20px;
       padding: 16px;
-      max-height: 360px;
+      max-height: 88vh; /* casi toda la pantalla; el resto se desliza adentro, con el encabezado fijo */
       overflow: auto;
     }
 
@@ -103,6 +103,28 @@
       border-radius: 999px;
       padding: 6px 12px;
     }
+    /* Fechas rápidas: Todas / Este mes / Hoy (queda marcada la que está en uso) */
+    .fechas-rapidas { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fechas-rapidas .btn-limpiar[aria-pressed="true"] { background: var(--azul-oscuro); border-color: var(--azul-oscuro); color: #fff; }
+
+    /* Filtro de empresas: un desplegable con casillas, para elegir una o varias */
+    .selector-empresas { position: relative; }
+    .selector-empresas summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-width: 200px; max-width: 280px; height: 38px; padding: 0 12px; box-sizing: border-box;
+      background: var(--gris-panel); border: 1px solid #c4c4c4; cursor: pointer; list-style: none;
+    }
+    .selector-empresas summary::-webkit-details-marker { display: none; }
+    .selector-empresas summary::after { content: "▾"; }
+    .selector-empresas summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .selector-empresas .opciones {
+      position: absolute; z-index: 3; top: calc(100% + 2px); left: 0;
+      min-width: 100%; width: max-content; max-width: min(360px, 85vw); max-height: 300px; overflow: auto;
+      padding: 6px 0; background: var(--gris-panel); border: 1px solid #c4c4c4;
+    }
+    .barra-filtros .opciones label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
+    .barra-filtros .opciones input { flex: none; width: 16px; height: 16px; padding: 0; }
+
     .btn-limpiar {
       background: var(--gris-panel);
       border: 1px solid #c4c4c4;
@@ -196,7 +218,7 @@
       </div>
     </header>
 
-    <!-- Tabla (ocupa todo el ancho): arranca en el mes actual y los filtros la cambian -->
+    <!-- Tabla (ocupa todo el ancho): arranca con todas las pesadas y los filtros la achican -->
     <div class="w3-container">
 
       <section class="w3-margin-top w3-margin-bottom">
@@ -212,10 +234,11 @@
         <!-- Filtros combinables (AND): afectan el título, el total, la tabla y la descarga -->
         <section class="barra-filtros" aria-label="Filtros">
           <div id="filtro-empresa-caja" class="filtro" style="display: none;">
-            <label for="filtro-empresa">Empresa</label>
-            <select id="filtro-empresa">
-              <option value="">Todas las empresas</option>
-            </select>
+            <label id="filtro-empresa-label">Empresas</label>
+            <details id="filtro-empresa" class="selector-empresas">
+              <summary aria-labelledby="filtro-empresa-label filtro-empresa-texto"><span id="filtro-empresa-texto">Todas las empresas</span></summary>
+              <div id="filtro-empresa-opciones" class="opciones" role="group" aria-labelledby="filtro-empresa-label"></div>
+            </details>
           </div>
           <div class="filtro">
             <label for="filtro-producto">Producto</label>
@@ -231,12 +254,17 @@
             <label for="filtro-hasta">Hasta</label>
             <input id="filtro-hasta" type="date">
           </div>
+          <div class="fechas-rapidas" role="group" aria-label="Fechas rápidas">
+            <button id="btn-fecha-todas" type="button" class="btn-limpiar" aria-pressed="true">Todas</button>
+            <button id="btn-fecha-mes" type="button" class="btn-limpiar" aria-pressed="false">Este mes</button>
+            <button id="btn-fecha-hoy" type="button" class="btn-limpiar" aria-pressed="false">Hoy</button>
+          </div>
           <button id="btn-limpiar-filtros" type="button" class="btn-limpiar">Limpiar filtros</button>
           <button id="btn-descargar" type="button" class="btn-descargar"
                   title="Descarga en CSV (Excel) los tickets filtrados">Descargar Excel</button>
           <span id="aviso-exportar" class="w3-text-red w3-small" role="status" style="display: none;"></span>
         </section>
-        <h1 id="titulo-tabla" class="w3-xxlarge" style="overflow-wrap: anywhere;"><b>Tickets del mes</b></h1>
+        <h1 id="titulo-tabla" class="w3-xxlarge" style="overflow-wrap: anywhere;"><b>Todos los tickets</b></h1>
         <p class="total-filtradas">Total de pesadas filtradas: <b id="stat-filtradas">—</b></p>
         <div class="panel-tabla">
           <table class="w3-table w3-hoverable">
