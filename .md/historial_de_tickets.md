@@ -1735,3 +1735,15 @@ Un cliente con varias empresas a veces ve una pesada cargada a la que no era, o 
 ### Verificación
 
 - En el navegador con el backend local: sin desborde a 375, 1000, 1366 y 1920 px; en las dos últimas la barra queda igual. `pytest`: 343 pasan.
+
+## MejorasVentas-055: estilo empresarial (cliente) y maletín para cambiarlo (admin)
+
+- `css/empresarial.css` (**nuevo**): colores sobrios, sin esquinas redondeadas y una tipografía por función: *Manuale* en títulos, *Archivo* en botones y campos, *Archivo Narrow* en tablas, pesos e importes.
+- **Cliente** (`cliente.html`, `cliente_facturas.html`): es el estilo predeterminado, enlazado directo.
+- **Admin**: sigue el estilo de siempre. El maletín de `admin.html`, al lado del botón de tema, prende y apaga el empresarial; queda guardado en ese navegador (`agropeso_estilo`) y vale también para Facturas, Gastos y Estadísticas (`js/estilo.js`, **nuevo**).
+- `estadisticas.js`: los gráficos eligen sus colores según el estilo.
+
+### Verificación
+
+- `pytest`: 343 pasan.
+- En el navegador con el backend local: prender, recargar, recorrer las pantallas y apagar, en claro y oscuro. Cambiar el estilo no borra el formulario a medio cargar.
