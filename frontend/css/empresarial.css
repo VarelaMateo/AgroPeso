@@ -166,6 +166,13 @@ body.tema-oscuro.acento-azul, body[data-clase-oscura="cliente-oscuro"].cliente-o
   :is(button, .w3-button).w3-light-grey:hover, .boton-gris:hover, .boton-contorno:hover, .btn-limpiar:hover,
   .grupo-acciones .btn-accion:not(#btn-cerrar):hover { background: var(--realce-fondo) !important; color: var(--tinta) !important; border-color: var(--realce) !important; }
 
+  /* Cliente: fecha rápida en uso y desplegable de empresas */
+  .btn-limpiar[aria-pressed="true"], .btn-limpiar[aria-pressed="true"]:hover { background: var(--marca) !important; color: #fff !important; border-color: var(--marca) !important; }
+  .selector-empresas summary, .selector-empresas .opciones { background: var(--superficie) !important; color: var(--tinta) !important; border: 1px solid var(--linea-campo) !important; }
+  .barra-filtros .opciones label { color: var(--tinta) !important; padding-left: 12px !important; }
+  .barra-filtros .opciones input { height: 16px !important; }
+  .barra-filtros .opciones label:hover { background: var(--realce-fondo) !important; }
+
   :is(button, .w3-button).w3-red, .boton-rojo { background: #96282a !important; color: #fff !important; border: 1px solid #96282a !important; }
   :is(button, .w3-button).w3-red:hover, .boton-rojo:hover { background: #7a1f21 !important; color: #fff !important; }
   /* "+ Nuevo gasto" es la acción principal de la pantalla: el rojo queda solo para borrar y anular */

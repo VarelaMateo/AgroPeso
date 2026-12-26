@@ -77,6 +77,22 @@ def test_filtra_por_una_empresa_propia_y_una_ajena_no_devuelve_nada(session, emp
     assert client.get("/tickets/?buscar=ZZ Empresa 3").json() == []
 
 
+def test_filtra_por_varias_empresas_y_descarta_las_ajenas(session, empresas):
+    uno, dos, tres = empresas
+    alta(session, [uno, dos])
+    entrar_como_juan()
+
+    ambas = f"supplier_id={uno}&supplier_id={dos}"
+    assert {t["supplier_id"] for t in client.get(f"/tickets/?{ambas}").json()} == {uno, dos}
+    assert client.get(f"/tickets/resumen?{ambas}").json()["neto_cerrado"] == 3000
+    con_ajena = f"supplier_id={dos}&supplier_id={tres}"
+    assert {t["supplier_id"] for t in client.get(f"/tickets/?{con_ajena}").json()} == {dos}
+    assert client.get(f"/tickets/resumen?{con_ajena}").json()["neto_cerrado"] == 2000
+
+    como_admin(session)  # el admin sí ve las dos, y no la que no pidió
+    assert {t["supplier_id"] for t in client.get(f"/tickets/?{con_ajena}").json()} == {dos, tres}
+
+
 def test_ticket_ajeno_por_id_responde_404(session, empresas):
     uno, dos, tres = empresas
     alta(session, [uno, dos])
