@@ -271,6 +271,29 @@ body.tema-oscuro.w3-white { background-color: var(--fondo) !important; color: va
 }
 body:has(> .boton-tema) { padding-bottom: 72px; } /* que el botón flotante no tape la última fila */
 .boton-tema:focus-visible { outline: 2px solid #8bc34a; outline-offset: 2px; }
+/* Maletín (admin.html): cambia al estilo empresarial. Discreto, en la esquina, al lado del botón de tema */
+.boton-estilo {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #757575;
+  cursor: pointer;
+}
+.boton-estilo:hover { color: #222; }
+.boton-estilo:focus-visible { outline: 2px solid #8bc34a; outline-offset: 2px; }
+.tema-oscuro .boton-estilo { color: var(--texto-suave); }
+.tema-oscuro .boton-estilo:hover { color: var(--texto); }
+body:has(> .boton-estilo) .boton-tema { right: 62px; }
 .tema-oscuro .boton-tema { background: var(--tarjeta); color: var(--texto); border-color: var(--borde); }
 
 /* ---------- Acento azul (pantallas del cliente) ----------

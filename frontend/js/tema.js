@@ -14,7 +14,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const boton = document.getElementById("btn-tema");
     const pintarBoton = () => {
         const oscuro = document.body.classList.contains(CLASE_OSCURA);
-        boton.textContent = oscuro ? "☀️ Modo claro" : "🌙 Modo oscuro";
+        const icono = document.createElement("span");
+        icono.className = "icono-tema"; // el estilo empresarial lo esconde
+        icono.textContent = oscuro ? "☀️ " : "🌙 ";
+        boton.replaceChildren(icono, oscuro ? "Modo claro" : "Modo oscuro");
         boton.setAttribute("aria-pressed", String(oscuro));
     };
     pintarBoton();

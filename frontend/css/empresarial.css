@@ -1,0 +1,270 @@
+/* empresarial.css: estilo empresarial. Predeterminado en las pantallas del cliente; en las del admin
+   lo prende el maletín del panel (js/estilo.js). Se carga último y pisa los colores, las tipografías
+   y las esquinas; no toca la estructura.
+
+   Va en una @layer con !important porque W3.CSS usa !important: lo !important de una capa le gana
+   a todo lo que está fuera de ella, sin tener que pelear la especificidad regla por regla.
+
+   Tipografías según la función:
+     --f-titulo  Manuale         marca, títulos de pantalla, de tarjeta y de modal
+     --f-texto   Archivo         botones, etiquetas, campos y textos
+     --f-dato    Archivo Narrow  tablas, pesos, patentes, fechas e importes (números del mismo ancho) */
+
+/* ---------- Colores ---------- */
+
+body {
+  --f-titulo: "Manuale", Georgia, serif;
+  --f-texto: "Archivo", Arial, sans-serif;
+  --f-dato: "Archivo Narrow", "Arial Narrow", sans-serif;
+
+  --banda: #1e4636;        /* barra superior y encabezado de los modales */
+  --marca: #1e4636;        /* botón principal */
+  --marca-hover: #143126;
+  --realce: #1e4636;       /* textos y bordes con el color de la marca */
+  --realce-fondo: #e3ebe7;
+  --papel: #edf0ef;
+  --superficie: #ffffff;
+  --superficie-2: #f4f6f5;
+  --linea: #ccd3d0;
+  --linea-campo: #8b9792;
+  --tinta: #1a2421;
+  --tinta-suave: #53605b;
+  --ok: #1f6143;       --ok-fondo: #e0ede6;
+  --alerta: #7a4f00;   --alerta-fondo: #faedcf;
+  --mal: #96282a;      --mal-fondo: #f7e4e3;
+  --info: #1d4b7c;     --info-fondo: #e1eaf4;
+}
+
+/* Pantallas del cliente: azul marino en lugar del verde */
+body[data-clase-oscura="cliente-oscuro"] {
+  --banda: #1b3556;
+  --marca: #1b3556;
+  --marca-hover: #12253d;
+  --realce: #1b3556;
+  --realce-fondo: #e2e9f1;
+  --papel: #eef0f3;
+  --linea: #ccd2d9;
+  --linea-campo: #8993a0;
+}
+
+body.tema-oscuro, body[data-clase-oscura="cliente-oscuro"].cliente-oscuro {
+  --banda: #17362a;
+  --marca: #2d6b50;
+  --marca-hover: #245740;
+  --realce: #93c0a8;
+  --realce-fondo: #22352d;
+  --papel: #14191a;
+  --superficie: #1c2223;
+  --superficie-2: #232a2b;
+  --linea: #343d3d;
+  --linea-campo: #56625f;
+  --tinta: #e7ebe9;
+  --tinta-suave: #a3aeaa;
+  --ok: #9bceb3;       --ok-fondo: #1f3a2d;
+  --alerta: #e6c178;   --alerta-fondo: #3d3118;
+  --mal: #eba6a2;      --mal-fondo: #432425;
+  --info: #a5c5e8;     --info-fondo: #20344a;
+
+  /* variables de styles.css */
+  --fondo: var(--papel);
+  --fondo-barra: var(--banda);
+  --tarjeta: var(--superficie);
+  --borde: var(--linea);
+  --campo: var(--papel);
+  --texto: var(--tinta);
+  --texto-suave: var(--tinta-suave);
+  --acento: var(--realce);
+  --neutro: var(--superficie-2);
+}
+body.tema-oscuro.acento-azul, body[data-clase-oscura="cliente-oscuro"].cliente-oscuro {
+  --banda: #182e4a;
+  --marca: #315f94;
+  --marca-hover: #284e7a;
+  --realce: #9fc0e6;
+  --realce-fondo: #223141;
+}
+
+@layer empresarial {
+
+  /* ---------- Base ---------- */
+
+  *, *::before, *::after { border-radius: 0 !important; }
+
+  body { background: var(--papel) !important; color: var(--tinta) !important; }
+  body, button, input, select, textarea, label { font-family: var(--f-texto) !important; }
+  h1, h2, h3, h4, .marca-nombre, .nombre-proveedor, .titulo-empresa { font-family: var(--f-titulo) !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+  h1 b, h4 b { font-weight: inherit !important; }
+  table, .kpi-valor, .tarjeta p.numero, #stat-tickets-mes, #lista-top-proveedores, #editar-neto, #stat-filtradas, .datos-empresa strong,
+  input[type="date"], input[type="time"], input[type="number"], .campo-precio, #fecha-hora {
+    font-family: var(--f-dato) !important;
+    font-variant-numeric: tabular-nums lining-nums !important;
+  }
+  :focus-visible { outline: 2px solid var(--realce) !important; outline-offset: 1px !important; box-shadow: none !important; }
+
+  .w3-text-grey, .ayuda, .filtro label, .barra-filtros label { color: var(--tinta-suave) !important; }
+  .w3-text-green, .w3-text-light-green { color: var(--realce) !important; }
+  .w3-text-red, .texto-error { color: var(--mal) !important; }
+  .filtro label, .barra-filtros label { padding-left: 0 !important; }
+
+  /* ---------- Barra superior: banda sólida, botones todos iguales ---------- */
+
+  header.barra-superior { background: var(--banda) !important; color: #fff !important; border: 0 !important; }
+  header.barra-superior :is(.marca-nombre, .marca-seccion, .w3-text-grey, .subtitulo, label) { color: #fff !important; }
+  header.barra-superior :is(.w3-text-grey, .subtitulo) { color: #cbd8d2 !important; }
+  header.barra-superior :focus-visible { outline-color: #fff !important; }
+  header.barra-superior > div > .marca-nombre { font-size: 20px !important; }
+  header.barra-superior :is(.w3-button, .boton, .btn-facturas, .btn-salir) {
+    background: transparent !important;
+    color: #fff !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    font-weight: 500 !important;
+  }
+  header.barra-superior :is(.w3-button, .boton, .btn-facturas, .btn-salir):hover { background: #fff !important; color: var(--marca-hover) !important; }
+  header.barra-superior #btn-pendientes.w3-orange { background: #e9b949 !important; border-color: #e9b949 !important; color: #2b1f00 !important; }
+  header.barra-superior :is(#btn-logout, #btn-salir) { border-color: transparent !important; text-decoration: underline; text-underline-offset: 4px; }
+  header.barra-superior .badge-rol { background: rgba(255, 255, 255, 0.14) !important; color: #fff !important; border: 0 !important; font-weight: 500 !important; }
+
+  .buscador-caja { background: #fff !important; border: 0 !important; }
+  .buscador-caja .punto { display: none !important; }
+  .buscador-caja input { color: #1a2421 !important; }
+  .buscador-caja input::placeholder { color: #5f6c67 !important; opacity: 1 !important; }
+
+  /* ---------- Campos ---------- */
+
+  .w3-input:not(.w3-transparent), .w3-select, .campo, .buscador,
+  .barra-filtros select, .barra-filtros input {
+    background-color: var(--superficie) !important;
+    color: var(--tinta) !important;
+    border: 1px solid var(--linea-campo) !important;
+  }
+  :is(.tema-oscuro, .cliente-oscuro) :is(.w3-input:not(.w3-transparent), .w3-select, .campo, .buscador) { background-color: var(--papel) !important; }
+  :is(.w3-input, .w3-select, .campo, .buscador, .barra-filtros select):focus { border-color: var(--realce) !important; }
+  .campo::placeholder, .w3-input::placeholder, .buscador::placeholder { color: var(--tinta-suave) !important; opacity: 1 !important; }
+  :is(input, select, textarea):focus-visible { outline-offset: -1px !important; }
+  .barra-filtros :is(select, input, button, .campo) { height: 38px !important; } /* todos a la misma altura */
+  .barra-filtros button { padding-top: 0 !important; padding-bottom: 0 !important; }
+  .panel-principal .tarjeta-brillo .w3-row-padding { padding: 0 !important; margin: 0 auto !important; }
+  .panel-principal .tarjeta-brillo .w3-row-padding > .w3-half { padding: 0 !important; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--marca); }
+
+  /* ---------- Botones: uno principal, el resto en contorno ---------- */
+
+  .w3-button, .boton, .btn-limpiar, .btn-descargar, .btn-buscar { font-weight: 500 !important; }
+  .btn-accion b { font-weight: 500 !important; }
+
+  :is(.w3-green, .w3-light-green, .w3-blue, .estado-cerrado):is(button, .w3-button),
+  .boton-principal, .boton-azul, .btn-descargar, .btn-buscar {
+    background: var(--marca) !important; color: #fff !important; border: 1px solid var(--marca) !important;
+  }
+  :is(.w3-green, .w3-light-green, .w3-blue, .estado-cerrado):is(button, .w3-button):hover,
+  .boton-principal:hover, .boton-azul:hover, .btn-descargar:hover, .btn-buscar:hover { background: var(--marca-hover) !important; color: #fff !important; }
+
+  :is(button, .w3-button).w3-light-grey, .boton-gris, .boton-contorno, .btn-limpiar,
+  .grupo-acciones .btn-accion:not(#btn-cerrar) {
+    background: var(--superficie) !important; color: var(--tinta) !important; border: 1px solid var(--linea-campo) !important;
+  }
+  :is(button, .w3-button).w3-light-grey:hover, .boton-gris:hover, .boton-contorno:hover, .btn-limpiar:hover,
+  .grupo-acciones .btn-accion:not(#btn-cerrar):hover { background: var(--realce-fondo) !important; color: var(--tinta) !important; border-color: var(--realce) !important; }
+
+  :is(button, .w3-button).w3-red, .boton-rojo { background: #96282a !important; color: #fff !important; border: 1px solid #96282a !important; }
+  :is(button, .w3-button).w3-red:hover, .boton-rojo:hover { background: #7a1f21 !important; color: #fff !important; }
+  /* "+ Nuevo gasto" es la acción principal de la pantalla: el rojo queda solo para borrar y anular */
+  #btn-nuevo { background: var(--marca) !important; border-color: var(--marca) !important; }
+  #btn-nuevo:hover { background: var(--marca-hover) !important; }
+  td .w3-button.w3-red, .boton-rojo-contorno { background: transparent !important; color: var(--mal) !important; border: 1px solid var(--mal) !important; }
+  td .w3-button.w3-red:hover, .boton-rojo-contorno:hover { background: var(--mal-fondo) !important; color: var(--mal) !important; }
+  td .w3-button.w3-orange { background: var(--alerta-fondo) !important; color: var(--alerta) !important; border: 1px solid var(--alerta) !important; }
+
+  .boton:disabled, .boton:disabled:hover { background: var(--superficie-2) !important; color: var(--tinta-suave) !important; border-color: var(--linea) !important; }
+
+  .flecha { background: transparent !important; color: inherit !important; font-size: 22px; }
+  .btn-solicitud.pendiente { border-color: var(--alerta) !important; }
+
+  .boton-tema { background: var(--superficie) !important; color: var(--tinta) !important; border: 1px solid var(--linea-campo) !important; font-family: var(--f-texto) !important; box-shadow: none !important; }
+
+  .icono-tema { display: none !important; }
+  .boton-estilo { color: var(--tinta-suave) !important; }
+  .boton-estilo:hover { color: var(--tinta) !important; }
+
+  /* ---------- Paneles ---------- */
+
+  .tarjeta, .tarjeta-brillo, .tarjeta-stat, .caja-punteada, .panel-tabla {
+    background: var(--superficie) !important; color: var(--tinta) !important; border: 1px solid var(--linea) !important;
+  }
+  .titulo-tarjeta, .titulo-tabla { text-transform: none !important; font-size: 20px !important; text-align: left !important; }
+  .tarjeta-brillo h4 { text-transform: none !important; text-align: left !important; color: var(--tinta) !important; }
+  .marca-seccion { font-weight: 500 !important; }
+  .kpi-titulo { text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; }
+  .kpi-valor { font-weight: 600 !important; color: var(--tinta) !important; }
+  .kpi-valor.kpi-rojo, .negativo { color: var(--mal) !important; }
+  .kpi-valor.kpi-ambar { color: var(--alerta) !important; }
+  .kpi-valor.kpi-verde { color: var(--ok) !important; }
+  .tarjeta-stat > b { font-weight: 500 !important; }
+
+  /* Pantalla del cliente: la banda va de borde a borde */
+  main.w3-padding > .barra-superior { margin: -8px -16px 0 !important; padding: 8px 24px !important; }
+  .barra-superior .btn-salir { padding: 7px 14px !important; }
+  .buscador { text-align: left !important; }
+  .btn-buscar, .buscador { height: 40px !important; }
+  .btn-buscar { width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  main.w3-padding .barra-filtros, .total-filtradas { margin-left: 0 !important; }
+  .barra-superior .btn-salir { margin-left: 4px; }
+  .tarjeta.tarjeta-azul, header.tarjeta-azul { background: var(--banda) !important; color: #fff !important; border-color: var(--banda) !important; }
+  .icono-circulo { display: none !important; }
+  .tarjeta .numero { font-weight: 600 !important; }
+
+  /* ---------- Tablas ---------- */
+
+  .tabla, .w3-table { border-collapse: collapse !important; }
+  .tabla th, .w3-table th {
+    font-family: var(--f-texto) !important;
+    font-weight: 600 !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    color: var(--tinta-suave) !important;
+    background: var(--superficie) !important;
+    border-bottom: 0 !important;
+    box-shadow: inset 0 -2px 0 var(--realce); /* sombra y no borde: acompaña al encabezado fijo */
+  }
+  .tabla td, .w3-table td { border-bottom: 1px solid var(--linea) !important; vertical-align: middle !important; }
+  .w3-hoverable tbody tr:hover, .fila-proveedor:hover { background: var(--realce-fondo) !important; }
+  .fila-seleccionada td { background: var(--realce-fondo) !important; }
+  .panel-tabla { padding-top: 0 !important; }
+  .panel-tabla thead th { position: sticky; top: 0; z-index: 1; }
+
+  .tabla th.numero { text-align: right !important; }
+
+  /* Tara, Bruto y Neto a la derecha, para comparar las cifras de un vistazo; el neto es el dato que importa */
+  :is(.col-tabla, .panel-tabla) tr > :is(th, td):nth-last-child(n+3):nth-last-child(-n+5) { text-align: right !important; }
+  :is(.col-tabla, .panel-tabla) td:nth-last-child(3) { font-weight: 700; }
+  :is(.col-tabla, .panel-tabla) tr > :is(th, td):nth-last-child(2) { padding-left: 16px !important; }
+
+  /* ---------- Estados: fondo tenue y texto del mismo tono ---------- */
+
+  .w3-tag, .cartel { border: 1px solid currentColor !important; font-family: var(--f-texto) !important; font-weight: 600 !important; font-size: 12px !important; padding: 1px 8px !important; }
+  .w3-tag { display: inline-block !important; }
+  .w3-tag::first-letter { text-transform: uppercase; }
+  .w3-tag.w3-green, .w3-tag.estado-cerrado, .cartel-verde { background: var(--ok-fondo) !important; color: var(--ok) !important; }
+  .w3-tag.w3-orange, .cartel-amarillo { background: var(--alerta-fondo) !important; color: var(--alerta) !important; }
+  .cartel-rojo { background: var(--mal-fondo) !important; color: var(--mal) !important; }
+  .w3-tag.w3-blue, .cartel-azul { background: var(--info-fondo) !important; color: var(--info) !important; }
+  .w3-tag.w3-grey, .cartel-neutro { background: var(--superficie-2) !important; color: var(--tinta-suave) !important; }
+
+  .w3-pale-green, .aviso-ok { background: var(--ok-fondo) !important; color: var(--ok) !important; border-color: var(--ok) !important; }
+  .w3-pale-red, .aviso-error { background: var(--mal-fondo) !important; color: var(--mal) !important; border-color: var(--mal) !important; }
+  .w3-border-orange { border-color: var(--alerta) !important; }
+
+  /* Panel del admin: aire entre la banda y los filtros */
+  body > header.barra-superior:has(+ .barra-filtros) { margin-bottom: 16px !important; padding-bottom: 16px !important; }
+  @media (min-width: 601px) {
+    .panel-principal .tarjeta-brillo .w3-row-padding > .w3-half:first-child { padding-right: 6px !important; }
+    .panel-principal .tarjeta-brillo .w3-row-padding > .w3-half:last-child { padding-left: 6px !important; }
+  }
+
+  /* ---------- Modales ---------- */
+
+  .w3-modal { background-color: rgba(12, 20, 17, 0.6) !important; }
+  .w3-modal-content { background: var(--superficie) !important; color: var(--tinta) !important; border: 0 !important; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3) !important; }
+  .w3-modal-content > header { background: var(--banda) !important; color: #fff !important; border: 0 !important; }
+  .w3-modal-content > header h3 { color: #fff !important; font-size: 20px !important; }
+}
